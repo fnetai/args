@@ -2,11 +2,11 @@ import Ajv from "ajv/dist/2020.js";
 import minimist from "minimist";
 
 /**
- * CLI utility for parsing and validating command-line arguments based on a JSON Schema, supporting aliases directly in the schema.
+ * CLI utility for parsing and validating command-line arguments based on a JSON Schema.
  * 
  * @param {Object} args - The arguments for the utility.
  * @param {Object} args.options - A JSON object defining the command-line options and validation schema.
- * @param {Object} args.options.schema - A valid JSON Schema that also includes 'alias' properties for arguments.
+ * @param {Object} args.options.schema - A valid JSON Schema for validating the arguments.
  * @param {Array} args.argv - An array of command-line arguments to be parsed and validated.
  * 
  * @returns {Object|null} The parsed arguments if valid, otherwise returns the error.
@@ -23,18 +23,12 @@ export default async (args) => {
     return null;
   }
 
-  // Prepare aliases and defaults from schema
-  const aliases = {};
+  // Prepare defaults from schema
   const defaults = {};
 
-  // Loop through schema properties to extract aliases and defaults
+  // Loop through schema properties to extract defaults
   Object.keys(schema.properties).forEach(key => {
     const prop = schema.properties[key];
-
-    // If 'alias' is defined in the schema, map it to minimist alias structure
-    if (prop.alias) {
-      aliases[key] = prop.alias;
-    }
 
     // If 'default' is defined in the schema, set it in defaults
     if (prop.default !== undefined) {
@@ -42,10 +36,9 @@ export default async (args) => {
     }
   });
 
-  // Parse command-line arguments using minimist with extracted aliases and defaults
+  // Parse command-line arguments using minimist with extracted defaults
   const parsedArgs = minimist(args.argv, {
     default: defaults,
-    alias: aliases
   });
 
   // Debug: print parsedArgs to understand its structure
@@ -74,9 +67,6 @@ export default async (args) => {
     Object.keys(schema.properties).forEach(key => {
       const prop = schema.properties[key];
       console.log(`  --${key} (${prop.type}) : ${prop.description || "No description provided"}`);
-      if (prop.alias) {
-        console.log(`    Alias: -${prop.alias}`);
-      }
     });
     return null;
   }
