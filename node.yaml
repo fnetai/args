@@ -3,3 +3,4 @@ name: args
 features:
   json: true
   iife: false
+  app: false
