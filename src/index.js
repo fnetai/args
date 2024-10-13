@@ -13,7 +13,7 @@ import { highlight } from 'cli-highlight';  // For syntax highlighting
  * 
  * @returns {Object|null} The parsed and enriched arguments if valid, otherwise returns the error.
  */
-export default async ({ schema, argv = process.argv.slice(2), exitOnError = true }) => {
+export default async ({ schema, argv = process.argv.slice(2), initial, exitOnError = true }) => {
   // Initialize AJV with format and error support, and use defaults from the schema
   const ajv = new Ajv({ allErrors: true, useDefaults: true, formats: { email: true }, strict: false });
 
@@ -28,24 +28,28 @@ export default async ({ schema, argv = process.argv.slice(2), exitOnError = true
 
   // Help command: Provide a help menu if requested, before validation
   if (parsedArgs.help || parsedArgs.h) {
-    console.log("Options:");
     await displaySchemaAsYaml(schema);  // Display schema as YAML
-    return null;  // Skip validation and exit early
+    process.exit(0);
   }
+
+  // TODO: Merge initial arguments with parsedArgs if provided
+  const targetArgs = initial || parsedArgs;
 
   // Compile the schema using AJV for validation and applying defaults
   const validate = ajv.compile(schema);
-  const valid = validate(parsedArgs);
+  const valid = validate(targetArgs);
 
   // If validation fails
   if (!valid) {
-    console.error("Validation Errors:", JSON.stringify(validate.errors, null, 2));
+    console.error("Validation Errors:");
+    const highlighted = highlight(JSON.stringify(validate.errors, null, 2), { language: 'json', ignoreIllegals: true });
+    console.log(highlighted);
     if (exitOnError) process.exit(1);
-    return { errors: validate.errors };
+    else return { errors: validate.errors };
   }
 
   // AJV has already modified parsedArgs in place, applying defaults where needed
-  return parsedArgs;
+  return targetArgs;
 };
 
 /**
@@ -56,8 +60,8 @@ export default async ({ schema, argv = process.argv.slice(2), exitOnError = true
 async function displaySchemaAsYaml(schema) {
   try {
     const yamlRaw = await yamlProcessor.stringify(schema);
-    const highlightedYaml = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
-    console.log(highlightedYaml);
+    const highlighted = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
+    console.log(highlighted);
   } catch (error) {
     console.error("Error displaying schema as YAML:", error);
   }
