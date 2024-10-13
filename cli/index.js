@@ -21,25 +21,25 @@ export default async () => {
   const argvHelp1 = ["--help"];  // Help command
 
   // Test 1: Valid arguments
-  console.log("Test 1 (Valid):", await Node({ options: { schema: schema1 }, argv: argv1 }));
+  console.log("Test 1 (Valid):", await Node({ schema: schema1, argv: argv1, exitOnError: false }));
 
   // Test 2: Missing required argument
-  console.log("Test 2 (Missing Required Argument):", await Node({ options: { schema: schema1 }, argv: argv2 }));
+  console.log("Test 2 (Missing Required Argument):", await Node({ schema: schema1, argv: argv2, exitOnError: false }));
 
   // Test 3: minLength violated
-  console.log("Test 3 (minLength violated):", await Node({ options: { schema: schema1 }, argv: argv3 }));
+  console.log("Test 3 (minLength violated):", await Node({ schema: schema1, argv: argv3, exitOnError: false }));
 
   // Test 4: maxLength violated
-  console.log("Test 4 (maxLength violated):", await Node({ options: { schema: schema1 }, argv: argv4 }));
+  console.log("Test 4 (maxLength violated):", await Node({ schema: schema1, argv: argv4, exitOnError: false }));
 
   // Test 5: minimum violated
-  console.log("Test 5 (Minimum violated):", await Node({ options: { schema: schema1 }, argv: argv5 }));
+  console.log("Test 5 (Minimum violated):", await Node({ schema: schema1, argv: argv5, exitOnError: false }));
 
   // Test 6: maximum violated
-  console.log("Test 6 (Maximum violated):", await Node({ options: { schema: schema1 }, argv: argv6 }));
+  console.log("Test 6 (Maximum violated):", await Node({ schema: schema1, argv: argv6, exitOnError: false }));
 
   // Test Help for Schema 1
-  console.log("Test Help (Schema 1):", await Node({ options: { schema: schema1, description: "Schema 1 Help" }, argv: argvHelp1 }));
+  console.log("Test Help (Schema 1):", await Node({ schema: schema1, argv: argvHelp1, exitOnError: false }));
 
 
   // Test Schema 2: Enum, pattern, format
@@ -61,19 +61,19 @@ export default async () => {
   const argvHelp2 = ["--help"];  // Help command for Schema 2
 
   // Test 7: Valid enum, format and pattern
-  console.log("Test 7 (Valid Enum, Format, Pattern):", await Node({ options: { schema: schema2 }, argv: argv7 }));
+  console.log("Test 7 (Valid Enum, Format, Pattern):", await Node({ schema: schema2, argv: argv7, exitOnError: false }));
 
   // Test 8: Invalid enum value
-  console.log("Test 8 (Invalid Enum):", await Node({ options: { schema: schema2 }, argv: argv8 }));
+  console.log("Test 8 (Invalid Enum):", await Node({ schema: schema2, argv: argv8, exitOnError: false }));
 
   // Test 9: Invalid email format
-  console.log("Test 9 (Invalid Email Format):", await Node({ options: { schema: schema2 }, argv: argv9 }));
+  console.log("Test 9 (Invalid Email Format):", await Node({ schema: schema2, argv: argv9, exitOnError: false }));
 
   // Test 10: Invalid pattern
-  console.log("Test 10 (Invalid Pattern):", await Node({ options: { schema: schema2 }, argv: argv10 }));
+  console.log("Test 10 (Invalid Pattern):", await Node({ schema: schema2, argv: argv10, exitOnError: false }));
 
   // Test Help for Schema 2
-  console.log("Test Help (Schema 2):", await Node({ options: { schema: schema2, description: "Schema 2 Help" }, argv: argvHelp2 }));
+  console.log("Test Help (Schema 2):", await Node({ schema: schema2, argv: argvHelp2, exitOnError: false }));
 
 
   // Test Schema 3: oneOf, allOf, anyOf, if/then/else
@@ -96,14 +96,14 @@ export default async () => {
   const argvHelp3 = ["--help"];  // Help command for Schema 3
 
   // Test 11: Valid oneOf, allOf, if/then
-  console.log("Test 11 (Valid if/then):", await Node({ options: { schema: schema3 }, argv: argv11 }));
+  console.log("Test 11 (Valid if/then):", await Node({ schema: schema3, argv: argv11, exitOnError: false }));
 
   // Test 12: Valid else
-  console.log("Test 12 (Valid else):", await Node({ options: { schema: schema3 }, argv: argv12 }));
+  console.log("Test 12 (Valid else):", await Node({ schema: schema3, argv: argv12, exitOnError: false }));
 
   // Test 13: Missing required field based on if/then
-  console.log("Test 13 (Missing age in if/then):", await Node({ options: { schema: schema3 }, argv: argv13 }));
+  console.log("Test 13 (Missing age in if/then):", await Node({ schema: schema3, argv: argv13, exitOnError: false }));
 
   // Test Help for Schema 3
-  console.log("Test Help (Schema 3):", await Node({ options: { schema: schema3, description: "Schema 3 Help" }, argv: argvHelp3 }));
+  console.log("Test Help (Schema 3):", await Node({ schema: schema3, argv: argvHelp3, exitOnError: false }));
 };

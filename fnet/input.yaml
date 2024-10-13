@@ -1,24 +1,19 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
 type: object
 properties:
-  options:
+  schema:
     type: object
-    properties:
-      schema:
-        type: object
-        description: "A valid JSON Schema for validating the arguments"
-      description:
-        type: string
-        default: ""
-        description: "Optional help description for the CLI utility"
-    required:
-      - schema
-    description: "JSON object defining the command-line options and validation schema"
+    description: A valid JSON Schema for validating the arguments.
   argv:
     type: array
     items:
       type: string
-    description: "Array of command-line arguments to be parsed and validated"
+    description: An array of command-line arguments to be parsed and validated.
+    default: []
+  exitOnError:
+    type: boolean
+    description: Whether to exit the process on validation failure.
+    default: true
 required:
-  - options
-  - argv
+  - schema
+additionalProperties: false

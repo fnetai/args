@@ -1,6 +1,6 @@
 name: args
 
-npm::name: "@fnet/args"
+ai::name: "@fnet/args"
 
 features:
   json: true

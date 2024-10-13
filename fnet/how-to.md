@@ -1,76 +1,89 @@
 # @fnet/args Developer Guide
 
 ## Overview
-
-The `@fnet/args` library is a simple utility designed for parsing and validating command-line arguments using JSON Schema. It provides a straightforward way to ensure that the arguments passed to your command-line interface (CLI) adhere to specific validation rules. The library leverages JSON Schema validation features, including default values, complex property structures, and even conditional validations. This makes it particularly useful for developers needing to build robust and user-friendly CLI tools.
+The `@fnet/args` library is designed to aid developers in parsing and validating command-line arguments using JSON Schemas. The primary focus of the library is to streamline the validation process and allow easy handling of command-line inputs, particularly supporting dot notation. This tool is beneficial for developers looking to ensure that provided command-line arguments conform to a predefined structure, enhancing robustness and reducing potential errors in command-line utility applications.
 
 ## Installation
+To install the `@fnet/args` library, you can use either npm or yarn:
 
-To install the `@fnet/args` library, you can use npm or yarn. Simply execute one of the following commands in your project's root directory:
-
-Using npm:
 ```bash
 npm install @fnet/args
 ```
 
-Using yarn:
+or
+
 ```bash
 yarn add @fnet/args
 ```
 
 ## Usage
-
-To use the `@fnet/args` library, you need to pass an object containing your command-line arguments and a JSON Schema for validation. Here's a step-by-step example of how to integrate it into your application:
-
-### Example
-
-1. **Define the JSON Schema**: Prepare a JSON Schema that defines the structure, types, and constraints for your command-line arguments.
+The library provides a single main function for parsing and validating command-line arguments. The following is an example of how you might use the library in a typical Node.js application:
 
 ```javascript
+import validateArgs from '@fnet/args';
+
+// Define your JSON schema
 const schema = {
   type: "object",
   properties: {
-    name: { type: "string", minLength: 1, default: "User" },
-    age: { type: "integer", minimum: 0 },
+    name: { type: "string" },
+    email: { type: "string", format: "email" }
   },
-  required: ["age"],
-};
-```
-
-2. **Prepare the CLI arguments**: Typically, you would pass the process arguments from Node.js directly.
-
-```javascript
-const argv = process.argv.slice(2);
-```
-
-3. **Parse and validate arguments using @fnet/args**:
-```javascript
-import args from '@fnet/args';
-
-const options = {
-  schema,
-  description: "Example CLI utility",
+  required: ["name", "email"]
 };
 
-async function run() {
-  const result = await args({ options, argv });
+// Call the validation function with your schema
+const parsedArgs = await validateArgs({ schema });
 
-  if (result.errors) {
-    console.error("Errors:", result.errors);
-  } else {
-    console.log("Valid arguments:", result);
-  }
+if (parsedArgs) {
+  console.log("Parsed arguments:", parsedArgs);
+} else {
+  console.log("Argument validation failed.");
 }
-
-run();
 ```
 
-This example demonstrates the setup of a basic CLI utility that validates two command-line arguments, `name` and `age`, with constraints defined in the schema.
+This example demonstrates parsing and validating command-line arguments based on a JSON Schema. The library will automatically handle the validity of provided arguments and return the parsed object if successful. If validation fails, an error will be displayed, optionally exiting the process based on the `exitOnError` parameter.
 
-### Help Menu
+## Examples
 
-The library also automatically generates a help menu from your schema description. To access it, include the `--help` or `-h` flag when running the CLI tool.
+### Example 1: Validate Basic Arguments
+
+```javascript
+import validateArgs from '@fnet/args';
+
+const schema = {
+  type: "object",
+  properties: {
+    port: { type: "number" },
+    debug: { type: "boolean" }
+  },
+  required: ["port"]
+};
+
+const args = ["--port", "3000", "--debug"];
+const parsed = await validateArgs({ schema, argv: args });
+
+console.log(parsed);  // Output: { port: 3000, debug: true }
+```
+
+### Example 2: Using Help Option
+
+```javascript
+import validateArgs from '@fnet/args';
+
+const schema = {
+  type: "object",
+  properties: {
+    username: { type: "string" },
+    password: { type: "string" }
+  },
+  required: ["username"]
+};
+
+const args = ["--help"];
+await validateArgs({ schema, argv: args });
+// Outputs the schema in a readable YAML format highlighting expected arguments
+```
 
 ## Acknowledgement
-
-The library utilizes [Ajv](https://ajv.js.org/), a powerful JSON Schema validation tool, to ensure the correctness of the command-line arguments against the defined schema.
+The `@fnet/args` library utilizes various packages such as `minimist` for argument parsing, `ajv` for JSON Schema validation, and `@fnet/yaml` for schema display in YAML format. Special thanks to contributors who developed these essential components.
