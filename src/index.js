@@ -1,5 +1,7 @@
 import Ajv from "ajv/dist/2020.js";
 import minimist from "minimist";
+import yamlProcessor from '@fnet/yaml';
+import { highlight } from 'cli-highlight';  // Named import for highlight
 
 /**
  * CLI utility for parsing and validating command-line arguments based on a JSON Schema, supporting dot notation.
@@ -30,7 +32,7 @@ export default async (args) => {
   if (parsedArgs.help || parsedArgs.h) {
     console.log(`Usage: ${description}`);
     console.log("Options:");
-    generateHelp(schema);  // Use the generateHelp function for nested properties
+    await displaySchemaAsYaml(schema);  // Display schema as YAML
     return null;  // Skip validation and exit early
   }
 
@@ -65,92 +67,22 @@ export default async (args) => {
 };
 
 /**
- * Generates a help menu based on the provided JSON Schema, supporting dot notation and complex schema structures.
+ * Displays the JSON schema in YAML format using the @fnet/yaml library and highlights it using cli-highlight.
  * 
- * @param {Object} schema - The JSON Schema that defines the CLI arguments.
- * @param {string} [prefix=""] - Used to prepend parent property names for nested properties.
+ * @param {Object} schema - The JSON Schema to be converted to YAML format.
  */
-function generateHelp(schema, prefix = "") {
-  if (schema.type === "object" && schema.properties) {
-    Object.keys(schema.properties).forEach(key => {
-      const prop = schema.properties[key];
-      const fullKey = prefix ? `${prefix}.${key}` : key;
+async function displaySchemaAsYaml(schema) {
+  try {
+    // Convert JSON schema to string for processing by @fnet/yaml
+    const schemaAsString = JSON.stringify(schema, null, 2);
 
-      if (prop.oneOf) {
-        console.log(`  --${fullKey} (oneOf)`);
-        prop.oneOf.forEach((option, index) => {
-          console.log(`    Option ${index + 1}: (${option.type || "undefined"})`);
-        });
-      } else if (prop.anyOf) {
-        console.log(`  --${fullKey} (anyOf)`);
-        prop.anyOf.forEach((option, index) => {
-          console.log(`    Option ${index + 1}: (${option.type || "undefined"})`);
-        });
-      } else if (prop.allOf) {
-        console.log(`  --${fullKey} (allOf)`);
-        prop.allOf.forEach((condition, index) => {
-          console.log(`    Condition ${index + 1}:`);
-          // Handle each condition in allOf
-          if (condition.type) {
-            console.log(`      Type: ${condition.type}`);
-          }
-          if (condition.minimum !== undefined) {
-            console.log(`      Minimum value: ${condition.minimum}`);
-          }
-          if (condition.maximum !== undefined) {
-            console.log(`      Maximum value: ${condition.maximum}`);
-          }
-          if (condition.minLength !== undefined) {
-            console.log(`      Minimum length: ${condition.minLength}`);
-          }
-          if (condition.maxLength !== undefined) {
-            console.log(`      Maximum length: ${condition.maxLength}`);
-          }
-          if (condition.pattern) {
-            console.log(`      Must match pattern: ${condition.pattern}`);
-          }
-          if (condition.enum) {
-            console.log(`      Allowed values: ${condition.enum.join(", ")}`);
-          }
-        });
-      } else if (prop.type === "object" && prop.properties) {
-        generateHelp(prop, fullKey);
-      } else {
-        console.log(`  --${fullKey} (${prop.type || "undefined"})`);
-        if (prop.enum) {
-          console.log(`    Allowed values: ${prop.enum.join(", ")}`);
-        }
-        if (prop.minimum !== undefined) {
-          console.log(`    Minimum value: ${prop.minimum}`);
-        }
-        if (prop.maximum !== undefined) {
-          console.log(`    Maximum value: ${prop.maximum}`);
-        }
-        if (prop.minLength !== undefined) {
-          console.log(`    Minimum length: ${prop.minLength}`);
-        }
-        if (prop.maxLength !== undefined) {
-          console.log(`    Maximum length: ${prop.maxLength}`);
-        }
-        if (prop.pattern) {
-          console.log(`    Must match pattern: ${prop.pattern}`);
-        }
-        if (schema.required && schema.required.includes(key)) {
-          console.log(`    Required`);
-        }
-        console.log("");
-      }
-    });
-  }
+    // Process the schema string to YAML using @fnet/yaml
+    const result = await yamlProcessor({ content: schemaAsString });
 
-  if (schema.if) {
-    console.log(`If --${Object.keys(schema.if.properties)[0]} is provided, then the following conditions apply:`);
-    if (schema.then) {
-      generateHelp(schema.then, prefix);
-    }
-    if (schema.else) {
-      console.log("Otherwise:");
-      generateHelp(schema.else, prefix);
-    }
+    // Highlight and display the processed YAML
+    const highlightedYaml = highlight(result.content, { language: 'yaml', ignoreIllegals: true });
+    console.log(highlightedYaml);
+  } catch (error) {
+    console.error("Error displaying schema as YAML:", error);
   }
 }
