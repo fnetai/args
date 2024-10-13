@@ -11,10 +11,10 @@ import { highlight } from 'cli-highlight';  // For syntax highlighting
  * @param {Array} [args.argv] - An array of command-line arguments to be parsed and validated. Defaults to process.argv.
  * @param {boolean} [args.exitOnError=true] - Whether to exit the process on validation failure. Defaults to true.
  * 
- * @returns {Object|null} The parsed arguments if valid, otherwise returns the error.
+ * @returns {Object|null} The parsed and enriched arguments if valid, otherwise returns the error.
  */
 export default async ({ schema, argv = process.argv.slice(2), exitOnError = true }) => {
-  // Initialize AJV with format and error support
+  // Initialize AJV with format and error support, and use defaults from the schema
   const ajv = new Ajv({ allErrors: true, useDefaults: true, formats: { email: true }, strict: false });
 
   if (typeof schema !== 'object' || schema === null) {
@@ -33,7 +33,7 @@ export default async ({ schema, argv = process.argv.slice(2), exitOnError = true
     return null;  // Skip validation and exit early
   }
 
-  // Compile the schema using AJV for validation
+  // Compile the schema using AJV for validation and applying defaults
   const validate = ajv.compile(schema);
   const valid = validate(parsedArgs);
 
@@ -44,7 +44,7 @@ export default async ({ schema, argv = process.argv.slice(2), exitOnError = true
     return { errors: validate.errors };
   }
 
-  // If validation passes, return the valid arguments
+  // AJV has already modified parsedArgs in place, applying defaults where needed
   return parsedArgs;
 };
 
