@@ -18,6 +18,7 @@ export default async () => {
   const argv4 = ["--username", "LongUsernameExceedsMaxLength", "--age", "25"];  // maxLength violated
   const argv5 = ["--username", "John", "--age", "15"];  // Age below minimum
   const argv6 = ["--username", "John", "--age", "100"];  // Age above maximum
+  const argvHelp1 = ["--help"];  // Help command
 
   // Test 1: Valid arguments
   console.log("Test 1 (Valid):", await Node({ options: { schema: schema1 }, argv: argv1 }));
@@ -37,6 +38,9 @@ export default async () => {
   // Test 6: maximum violated
   console.log("Test 6 (Maximum violated):", await Node({ options: { schema: schema1 }, argv: argv6 }));
 
+  // Test Help for Schema 1
+  console.log("Test Help (Schema 1):", await Node({ options: { schema: schema1, description: "Schema 1 Help" }, argv: argvHelp1 }));
+
 
   // Test Schema 2: Enum, pattern, format
   const schema2 = {
@@ -50,10 +54,11 @@ export default async () => {
     "required": ["status", "email"]
   };
 
-  const argv7 = ["--status", "active", "--email", "user@example.com", "--zipcode", "12345"];  // Zipcode as string
+  const argv7 = ["--status", "active", "--email", "user@example.com", "--zipcode", "12345"];
   const argv8 = ["--status", "unknown", "--email", "user@example.com"];  // Invalid enum value
   const argv9 = ["--status", "active", "--email", "invalid-email", "--zipcode", "12345"];  // Invalid email format
   const argv10 = ["--status", "active", "--email", "user@example.com", "--zipcode", "ABCDE"];  // Invalid pattern
+  const argvHelp2 = ["--help"];  // Help command for Schema 2
 
   // Test 7: Valid enum, format and pattern
   console.log("Test 7 (Valid Enum, Format, Pattern):", await Node({ options: { schema: schema2 }, argv: argv7 }));
@@ -66,6 +71,9 @@ export default async () => {
 
   // Test 10: Invalid pattern
   console.log("Test 10 (Invalid Pattern):", await Node({ options: { schema: schema2 }, argv: argv10 }));
+
+  // Test Help for Schema 2
+  console.log("Test Help (Schema 2):", await Node({ options: { schema: schema2, description: "Schema 2 Help" }, argv: argvHelp2 }));
 
 
   // Test Schema 3: oneOf, allOf, anyOf, if/then/else
@@ -85,6 +93,7 @@ export default async () => {
   const argv11 = ["--status", "active", "--age", "25"];  // Active status, age required
   const argv12 = ["--status", "inactive", "--value", "some value"];  // Inactive status, value required
   const argv13 = ["--status", "active", "--value", "some value"];  // Active status, but missing age
+  const argvHelp3 = ["--help"];  // Help command for Schema 3
 
   // Test 11: Valid oneOf, allOf, if/then
   console.log("Test 11 (Valid if/then):", await Node({ options: { schema: schema3 }, argv: argv11 }));
@@ -94,4 +103,7 @@ export default async () => {
 
   // Test 13: Missing required field based on if/then
   console.log("Test 13 (Missing age in if/then):", await Node({ options: { schema: schema3 }, argv: argv13 }));
+
+  // Test Help for Schema 3
+  console.log("Test Help (Schema 3):", await Node({ options: { schema: schema3, description: "Schema 3 Help" }, argv: argvHelp3 }));
 };
