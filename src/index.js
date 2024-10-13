@@ -89,7 +89,29 @@ function generateHelp(schema, prefix = "") {
       } else if (prop.allOf) {
         console.log(`  --${fullKey} (allOf)`);
         prop.allOf.forEach((condition, index) => {
-          console.log(`    Condition ${index + 1}: (${condition.type || "undefined"})`);
+          console.log(`    Condition ${index + 1}:`);
+          // Handle each condition in allOf
+          if (condition.type) {
+            console.log(`      Type: ${condition.type}`);
+          }
+          if (condition.minimum !== undefined) {
+            console.log(`      Minimum value: ${condition.minimum}`);
+          }
+          if (condition.maximum !== undefined) {
+            console.log(`      Maximum value: ${condition.maximum}`);
+          }
+          if (condition.minLength !== undefined) {
+            console.log(`      Minimum length: ${condition.minLength}`);
+          }
+          if (condition.maxLength !== undefined) {
+            console.log(`      Maximum length: ${condition.maxLength}`);
+          }
+          if (condition.pattern) {
+            console.log(`      Must match pattern: ${condition.pattern}`);
+          }
+          if (condition.enum) {
+            console.log(`      Allowed values: ${condition.enum.join(", ")}`);
+          }
         });
       } else if (prop.type === "object" && prop.properties) {
         generateHelp(prop, fullKey);
