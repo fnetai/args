@@ -13,7 +13,7 @@ import minimist from "minimist";
  */
 export default async (args) => {
   // Initialize AJV with format and error support
-  const ajv = new Ajv({ allErrors: true, useDefaults: true, formats: { email: true } });
+  const ajv = new Ajv({ allErrors: true, useDefaults: true, formats: { email: true }, strict: false });
 
   // Extract schema from the options
   const { schema, description = "" } = args.options;
