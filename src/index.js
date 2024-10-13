@@ -1,6 +1,6 @@
 import Ajv from "ajv/dist/2020.js";
 import minimist from "minimist";
-import yamlProcessor from '@fnet/yaml';
+import yamlProcessor from 'yaml';
 import { highlight } from 'cli-highlight';  // For syntax highlighting
 
 /**
@@ -55,14 +55,8 @@ export default async ({ schema, argv = process.argv.slice(2), exitOnError = true
  */
 async function displaySchemaAsYaml(schema) {
   try {
-    // Convert JSON schema to string for processing by @fnet/yaml
-    const schemaAsString = JSON.stringify(schema, null, 2);
-
-    // Process the schema string to YAML using @fnet/yaml
-    const result = await yamlProcessor({ content: schemaAsString });
-
-    // Highlight and display the processed YAML
-    const highlightedYaml = highlight(result.content, { language: 'yaml', ignoreIllegals: true });
+    const yamlRaw = await yamlProcessor.stringify(schema);
+    const highlightedYaml = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
     console.log(highlightedYaml);
   } catch (error) {
     console.error("Error displaying schema as YAML:", error);
