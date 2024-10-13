@@ -65,7 +65,7 @@ export default async (args) => {
 };
 
 /**
- * Generates a help menu based on the provided JSON Schema, supporting dot notation.
+ * Generates a help menu based on the provided JSON Schema, supporting dot notation and complex schema structures.
  * 
  * @param {Object} schema - The JSON Schema that defines the CLI arguments.
  * @param {string} [prefix=""] - Used to prepend parent property names for nested properties.
@@ -76,45 +76,27 @@ function generateHelp(schema, prefix = "") {
       const prop = schema.properties[key];
       const fullKey = prefix ? `${prefix}.${key}` : key;
 
-      // Handle oneOf, allOf, anyOf, if/then/else structures
       if (prop.oneOf) {
         console.log(`  --${fullKey} (oneOf)`);
         prop.oneOf.forEach((option, index) => {
-          console.log(`    Option ${index + 1}: (${option.type})`);
+          console.log(`    Option ${index + 1}: (${option.type || "undefined"})`);
         });
       } else if (prop.anyOf) {
         console.log(`  --${fullKey} (anyOf)`);
         prop.anyOf.forEach((option, index) => {
-          console.log(`    Option ${index + 1}: (${option.type})`);
+          console.log(`    Option ${index + 1}: (${option.type || "undefined"})`);
         });
       } else if (prop.allOf) {
         console.log(`  --${fullKey} (allOf)`);
-        prop.allOf.forEach((option, index) => {
-          console.log(`    Condition ${index + 1}: (${option.type})`);
+        prop.allOf.forEach((condition, index) => {
+          console.log(`    Condition ${index + 1}: (${condition.type || "undefined"})`);
         });
       } else if (prop.type === "object" && prop.properties) {
-        // Recursively generate help for nested objects
         generateHelp(prop, fullKey);
       } else {
-        // Show the argument name and type
         console.log(`  --${fullKey} (${prop.type || "undefined"})`);
-
-        // Description if available
-        if (prop.description) {
-          console.log(`    Description: ${prop.description}`);
-        }
-
-        // Enum values
         if (prop.enum) {
           console.log(`    Allowed values: ${prop.enum.join(", ")}`);
-        }
-
-        // Minimum and maximum constraints for strings and numbers
-        if (prop.minLength !== undefined) {
-          console.log(`    Minimum length: ${prop.minLength}`);
-        }
-        if (prop.maxLength !== undefined) {
-          console.log(`    Maximum length: ${prop.maxLength}`);
         }
         if (prop.minimum !== undefined) {
           console.log(`    Minimum value: ${prop.minimum}`);
@@ -122,36 +104,31 @@ function generateHelp(schema, prefix = "") {
         if (prop.maximum !== undefined) {
           console.log(`    Maximum value: ${prop.maximum}`);
         }
-
-        // Pattern for strings
+        if (prop.minLength !== undefined) {
+          console.log(`    Minimum length: ${prop.minLength}`);
+        }
+        if (prop.maxLength !== undefined) {
+          console.log(`    Maximum length: ${prop.maxLength}`);
+        }
         if (prop.pattern) {
           console.log(`    Must match pattern: ${prop.pattern}`);
         }
-
-        // Default value
-        if (prop.default !== undefined) {
-          console.log(`    Default: ${prop.default}`);
-        }
-
-        // Required if applicable
         if (schema.required && schema.required.includes(key)) {
           console.log(`    Required`);
         }
-
-        console.log("");  // Add a blank line between entries for clarity
+        console.log("");
       }
     });
   }
 
-  // Handle if/then/else structures
   if (schema.if) {
     console.log(`If --${Object.keys(schema.if.properties)[0]} is provided, then the following conditions apply:`);
     if (schema.then) {
-      generateHelp(schema.then, prefix);  // Recursively handle the "then" schema
+      generateHelp(schema.then, prefix);
     }
     if (schema.else) {
       console.log("Otherwise:");
-      generateHelp(schema.else, prefix);  // Recursively handle the "else" schema
+      generateHelp(schema.else, prefix);
     }
   }
 }
