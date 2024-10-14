@@ -1,6 +1,8 @@
 import Ajv from "ajv/dist/2020.js";
 import minimist from "minimist";
 import print from "./print";
+import merge from "merge";
+
 /**
  * CLI utility for parsing and validating command-line arguments based on a JSON Schema, supporting dot notation.
  * 
@@ -23,6 +25,7 @@ export default async ({ schema, argv = process.argv.slice(2), initial, exitOnErr
 
   // Parse command-line arguments using minimist
   const parsedArgs = minimist(argv);
+  delete parsedArgs._;  // Remove minimist's "_" property
 
   // Help command: Provide a help menu if requested, before validation
   if (parsedArgs.help || parsedArgs.h) {
@@ -31,7 +34,7 @@ export default async ({ schema, argv = process.argv.slice(2), initial, exitOnErr
   }
 
   // TODO: Merge initial arguments with parsedArgs if provided
-  const targetArgs = initial || parsedArgs;
+  const targetArgs = initial ? merge.recursive(initial, parsedArgs) : parsedArgs;
 
   // Compile the schema using AJV for validation and applying defaults
   const validate = ajv.compile(schema);
@@ -39,8 +42,8 @@ export default async ({ schema, argv = process.argv.slice(2), initial, exitOnErr
 
   // If validation fails
   if (!valid) {
-    console.error("Validation Errors:");    
-    print({data:validate.errors});
+    console.error("Validation Errors:");
+    print({ data: validate.errors });
     // const highlighted = highlight(JSON.stringify(validate.errors, null, 2), { language: 'json', ignoreIllegals: true });
     // console.log(highlighted);
     if (exitOnError) process.exit(1);
@@ -61,7 +64,7 @@ async function displaySchemaAsYaml(schema) {
     // const yamlRaw = await yamlProcessor.stringify(schema);
     // const highlighted = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
     // console.log(highlighted);
-    print({data:schema});
+    print({ data: schema });
   } catch (error) {
     console.error("Error displaying schema as YAML:", error);
   }

@@ -21,7 +21,7 @@ export default async () => {
   const argvHelp1 = ["--help"];  // Help command
 
   // Test 1: Valid arguments
-  console.log("Test 1 (Valid):", await Node({ schema: schema1, argv: argv1, exitOnError: false }));
+  console.log("Test 1 (Valid):", await Node({ schema: schema1, argv: argv1, initial: { hello: "world" }, exitOnError: false }));
 
   // Test 2: Missing required argument
   console.log("Test 2 (Missing Required Argument):", await Node({ schema: schema1, argv: argv2, exitOnError: false }));
