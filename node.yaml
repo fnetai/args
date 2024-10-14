@@ -10,3 +10,11 @@ features:
   iife: false
   app: false
   t::prod::cli: false
+
+dependencies:
+  - package: "minimist"
+    version: "^1"
+    dev: true
+  - package: "merge"
+    version: "^2"
+    dev: true
