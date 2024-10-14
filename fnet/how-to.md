@@ -2,19 +2,17 @@
 
 ## Overview
 
-The `@fnet/args` library is designed to simplify command-line argument parsing for JavaScript applications. Its primary functionality is parsing and validating command-line arguments using JSON Schema, supporting features like dot notation and default value handling. Developers can integrate `@fnet/args` into their apps to streamline argument parsing and validation, leveraging schemas to ensure data integrity.
+The `@fnet/args` library is designed to parse and validate command-line arguments in JavaScript applications using JSON Schema. It simplifies handling command-line inputs and ensures that they meet the specified requirements through seamless integration with schemas. Key features include parsing arguments, validating them against defined schemas, merging initial settings, and automatic conversion of schemas to a readable format.
 
 ## Installation
 
-To install `@fnet/args`, you can use either npm or yarn:
-
-### Using npm
+To install `@fnet/args`, use either npm or yarn:
 
 ```bash
 npm install @fnet/args
 ```
 
-### Using yarn
+or
 
 ```bash
 yarn add @fnet/args
@@ -22,94 +20,105 @@ yarn add @fnet/args
 
 ## Usage
 
-The `@fnet/args` library is straightforward to use. Here's a step-by-step guide to parse and validate command-line arguments:
+### Parsing and Validating Command-Line Arguments
 
-1. Define a JSON Schema that describes the expected structure of your command-line arguments.
-2. Use the library to parse and validate these arguments.
-
-### Example
+To use `@fnet/args`, provide a JSON Schema for validation, and the library will parse the command-line arguments provided to your application. You can also merge initial arguments or provide custom validation functions.
 
 ```javascript
-import args from '@fnet/args';
+import parseArgs from '@fnet/args';
 
+// Define a JSON Schema for validation
 const schema = {
   type: 'object',
   properties: {
-    name: { type: 'string' },
-    age: { type: 'number' },
-    verbose: { type: 'boolean', default: false }
+    port: { type: 'number' },
+    host: { type: 'string' }
   },
-  required: ['name']
+  required: ['port']
 };
 
-async function main() {
-  try {
-    const parsedArgs = await args({
-      schema: schema,
-      argv: process.argv.slice(2), // Provide process arguments manually if needed
-      exitOnError: true  // Option to exit process on validation failure
-    });
+// Parse and validate command-line arguments
+const args = parseArgs({
+  schema,
+  exitOnError: true // Exit the process if validation fails
+});
 
-    console.log('Parsed Arguments:', parsedArgs);
-  } catch (error) {
-    console.error('Error parsing arguments:', error);
+// Use args.host and args.port safely, as they are validated
+console.log(`Server running at http://${args.host}:${args.port}`);
+```
+
+### Displaying Help or Version Information
+
+You can also add functionality to display help or version information:
+
+```javascript
+const args = parseArgs({
+  schema,
+  packageCallback: async () => {
+    return {
+      name: 'YourAppName',
+      version: '1.0.0'
+    };
   }
-}
+});
 
-main();
+// Now, `--help` or `--version` commands will display respective information
 ```
 
 ## Examples
 
-### Basic Parsing
-
-The following example shows how to parse basic arguments:
-
-```bash
-node your_script.js --name John --age 25
-```
-
-This would result in:
-
-```json
-{
-  "name": "John",
-  "age": 25,
-  "verbose": false
-}
-```
-
-### Setting Default Values
-
-By defining defaults in your JSON Schema, you can ensure that your code handles missing arguments gracefully:
+### Basic Example
 
 ```javascript
+// Assuming CLI input: node script.js --port 8080 --host localhost
+
 const schema = {
   type: 'object',
   properties: {
-    verbose: { type: 'boolean', default: false }
+    port: { type: 'number' },
+    host: { type: 'string' }
   }
 };
+
+const parsed = parseArgs({ schema });
+console.log(parsed.port); // 8080
+console.log(parsed.host); // 'localhost'
 ```
 
-If `--verbose` is not provided, it defaults to `false`.
+### Initial Arguments
 
-### Custom Help Command
+```javascript
+const defaultArgs = { host: '127.0.0.1' };
+const schema = {
+  type: 'object',
+  properties: {
+    port: { type: 'number' },
+    host: { type: 'string' }
+  }
+};
 
-The library supports automatic help generation based on the schema. Add a `--help` flag to your command line to see a schema description converted to YAML format:
+const args = parseArgs({
+  schema,
+  initial: defaultArgs
+});
 
-```bash
-node your_script.js --help
+console.log(args.host); // If `--host` is not provided, defaults to '127.0.0.1'
 ```
 
-### Version Command
+### Using a Custom Validation Function
 
-To automatically display the application version with the `--version` flag:
+```javascript
+import Ajv from 'ajv';
 
-```bash
-node your_script.js --version
+const ajv = new Ajv();
+const customValidate = ajv.compile(schema);
+
+const args = parseArgs({
+  schema,
+  validate: customValidate
+});
 ```
 
 ## Acknowledgement
 
-This library utilizes JSON Schema for defining and validating the structure of command-line arguments. The functionality for argument parsing relies on established patterns for command-line interfaces, aiming to enhance ease of use and reliability.
+This library relies on `minimist` for argument parsing and `ajv` for JSON Schema validation (dynamically imported if needed). These dependencies ensure robust parsing and validation capabilities out of the box.

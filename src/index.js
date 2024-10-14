@@ -11,10 +11,11 @@ import print from "./print";
  * @param {Function} [args.validate] - A precompiled validation function. If not provided, AJV will be dynamically imported to compile the schema.
  * @param {boolean} [args.exitOnError=true] - Whether to exit the process on validation failure. Defaults to true.
  * @param {Object} [args.initial] - Initial arguments to merge with parsed arguments.
+ * @param {Object} [args.packageCallback] - A callback function to retrieve the package information. 
  * 
  * @returns {Object|null} The parsed and enriched arguments if valid, otherwise returns the error.
  */
-export default async ({ schema, argv = process.argv.slice(2), validate, initial, exitOnError = true }) => {
+export default async ({ schema, argv = process.argv.slice(2), validate, initial, exitOnError = true, packageCallback }) => {
 
   // Use the provided validate function if it exists, otherwise dynamically import AJV and compile a new one
   if (!validate) {
@@ -41,6 +42,10 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
 
   // Help command: Provide a help menu if requested, before validation
   if (parsedArgs.help) {
+    if(packageCallback){
+      const { name, version } = await packageCallback();
+      console.log(`Usage: ${name} ${version}`);  
+    }
     await displaySchemaAsYaml(schema);  // Display schema as YAML
     process.exit(0);
   }
@@ -48,18 +53,11 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
   // Help command: Provide a help menu if requested, before validation
   if (parsedArgs.version) {
 
-    const { default: url } = await import("node:url");
-    const { default: path } = await import("node:path");
-    const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
-    const { default: fnetUpListFiles } = await import("@fnet/up-list-files");
-    const files = fnetUpListFiles({ dir: __dirname, pattern: "package.json", absolute: true });
-
-    if (files.length > 0) {
-      const { default: fs } = await import("node:fs");
-      const { version } = JSON.parse(fs.readFileSync(files[0]));
+    if (packageCallback) {
+      const { version } = await packageCallback();
       console.log(version);
     }
-    
+
     process.exit(0);
   }
 
