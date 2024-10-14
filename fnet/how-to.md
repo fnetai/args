@@ -1,10 +1,12 @@
-# @fnet/args Developer Guide
+# Developer Guide for @fnet/args
 
 ## Overview
-The `@fnet/args` library is designed to aid developers in parsing and validating command-line arguments using JSON Schemas. The primary focus of the library is to streamline the validation process and allow easy handling of command-line inputs, particularly supporting dot notation. This tool is beneficial for developers looking to ensure that provided command-line arguments conform to a predefined structure, enhancing robustness and reducing potential errors in command-line utility applications.
+
+The `@fnet/args` library is designed to simplify the process of parsing and validating command-line arguments in JavaScript applications. With support for JSON Schema validation and dot notation, this library helps ensure that command-line inputs are well-formed and conform to expected formats. Users can also enjoy the convenience of a built-in help menu that displays schema details in YAML format.
 
 ## Installation
-To install the `@fnet/args` library, you can use either npm or yarn:
+
+To use `@fnet/args` in your project, install it via npm or yarn:
 
 ```bash
 npm install @fnet/args
@@ -17,73 +19,60 @@ yarn add @fnet/args
 ```
 
 ## Usage
-The library provides a single main function for parsing and validating command-line arguments. The following is an example of how you might use the library in a typical Node.js application:
+
+Here is a basic example of how to use `@fnet/args` to parse and validate command-line arguments:
 
 ```javascript
-import validateArgs from '@fnet/args';
+import args from '@fnet/args';
 
-// Define your JSON schema
 const schema = {
-  type: "object",
+  type: 'object',
   properties: {
-    name: { type: "string" },
-    email: { type: "string", format: "email" }
+    username: { type: 'string' },
+    email: { type: 'string', format: 'email' },
+    age: { type: 'integer', minimum: 0 }
   },
-  required: ["name", "email"]
+  required: ['username', 'email'],
+  additionalProperties: false
 };
 
-// Call the validation function with your schema
-const parsedArgs = await validateArgs({ schema });
-
-if (parsedArgs) {
-  console.log("Parsed arguments:", parsedArgs);
-} else {
-  console.log("Argument validation failed.");
-}
+args({
+  schema,
+  argv: ['--username', 'john_doe', '--email', 'john@example.com', '--age', '30']
+}).then(parsedArgs => {
+  if (parsedArgs.errors) {
+    console.error('Error parsing arguments:', parsedArgs.errors);
+  } else {
+    console.log('Parsed arguments:', parsedArgs);
+  }
+});
 ```
-
-This example demonstrates parsing and validating command-line arguments based on a JSON Schema. The library will automatically handle the validity of provided arguments and return the parsed object if successful. If validation fails, an error will be displayed, optionally exiting the process based on the `exitOnError` parameter.
 
 ## Examples
 
-### Example 1: Validate Basic Arguments
+### Basic Argument Parsing and Validation
 
 ```javascript
-import validateArgs from '@fnet/args';
-
 const schema = {
-  type: "object",
+  type: 'object',
   properties: {
-    port: { type: "number" },
-    debug: { type: "boolean" }
+    name: { type: 'string' },
+    debug: { type: 'boolean' }
   },
-  required: ["port"]
+  required: ['name']
 };
 
-const args = ["--port", "3000", "--debug"];
-const parsed = await validateArgs({ schema, argv: args });
-
-console.log(parsed);  // Output: { port: 3000, debug: true }
-```
-
-### Example 2: Using Help Option
-
-```javascript
-import validateArgs from '@fnet/args';
-
-const schema = {
-  type: "object",
-  properties: {
-    username: { type: "string" },
-    password: { type: "string" }
-  },
-  required: ["username"]
-};
-
-const args = ["--help"];
-await validateArgs({ schema, argv: args });
-// Outputs the schema in a readable YAML format highlighting expected arguments
+args({
+  schema
+}).then(parsedArgs => {
+  if (!parsedArgs) return;
+  console.log(`Hello, ${parsedArgs.name}`);
+  if (parsedArgs.debug) {
+    console.log('Debug mode is on');
+  }
+});
 ```
 
 ## Acknowledgement
-The `@fnet/args` library utilizes various packages such as `minimist` for argument parsing, `ajv` for JSON Schema validation, and `@fnet/yaml` for schema display in YAML format. Special thanks to contributors who developed these essential components.
+
+The `@fnet/args` library utilizes the `ajv` library for JSON Schema validation, ensuring robust and reliable argument checking.

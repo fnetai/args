@@ -1,8 +1,6 @@
 import Ajv from "ajv/dist/2020.js";
 import minimist from "minimist";
-import yamlProcessor from 'yaml';
-import { highlight } from 'cli-highlight';  // For syntax highlighting
-
+import print from "./print";
 /**
  * CLI utility for parsing and validating command-line arguments based on a JSON Schema, supporting dot notation.
  * 
@@ -41,9 +39,10 @@ export default async ({ schema, argv = process.argv.slice(2), initial, exitOnErr
 
   // If validation fails
   if (!valid) {
-    console.error("Validation Errors:");
-    const highlighted = highlight(JSON.stringify(validate.errors, null, 2), { language: 'json', ignoreIllegals: true });
-    console.log(highlighted);
+    console.error("Validation Errors:");    
+    print({data:validate.errors});
+    // const highlighted = highlight(JSON.stringify(validate.errors, null, 2), { language: 'json', ignoreIllegals: true });
+    // console.log(highlighted);
     if (exitOnError) process.exit(1);
     else return { errors: validate.errors };
   }
@@ -59,9 +58,10 @@ export default async ({ schema, argv = process.argv.slice(2), initial, exitOnErr
  */
 async function displaySchemaAsYaml(schema) {
   try {
-    const yamlRaw = await yamlProcessor.stringify(schema);
-    const highlighted = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
-    console.log(highlighted);
+    // const yamlRaw = await yamlProcessor.stringify(schema);
+    // const highlighted = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
+    // console.log(highlighted);
+    print({data:schema});
   } catch (error) {
     console.error("Error displaying schema as YAML:", error);
   }

@@ -16,4 +16,4 @@ properties:
     default: true
 # required:
 #   - schema
-additionalProperties: false
+# additionalProperties: false
