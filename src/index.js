@@ -15,6 +15,7 @@ import print from "./print";
  * @returns {Object|null} The parsed and enriched arguments if valid, otherwise returns the error.
  */
 export default async ({ schema, argv = process.argv.slice(2), validate, initial, exitOnError = true }) => {
+
   // Use the provided validate function if it exists, otherwise dynamically import AJV and compile a new one
   if (!validate) {
     const Ajv = (await import('ajv/dist/2020.js')).default;
@@ -23,7 +24,7 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
       useDefaults: true,
       strict: false,
     });
-    
+
     if (typeof schema !== 'object' || schema === null) {
       console.error("Invalid options: 'schema' must be a valid JSON Schema object.");
       if (exitOnError) process.exit(1);
