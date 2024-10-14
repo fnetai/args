@@ -40,8 +40,20 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
   delete parsedArgs._;  // Remove minimist's "_" property
 
   // Help command: Provide a help menu if requested, before validation
-  if (parsedArgs.help || parsedArgs.h) {
+  if (parsedArgs.help) {
     await displaySchemaAsYaml(schema);  // Display schema as YAML
+    process.exit(0);
+  }
+
+  // Help command: Provide a help menu if requested, before validation
+  if (parsedArgs.version) {
+    const { default: fnetUpListFiles } = await import("@fnet/up-list-files");
+    const files = fnetUpListFiles({ pattern: "package.json", absolute: true });
+    if (files.length > 0) {
+      const { default: fs } = await import("node:fs");
+      const { version } = JSON.parse(fs.readFileSync(files[0]));
+      console.log(version);
+    }
     process.exit(0);
   }
 

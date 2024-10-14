@@ -20,6 +20,8 @@ export default async () => {
   const argv6 = ["--username", "John", "--age", "100"];  // Age above maximum
   const argvHelp1 = ["--help"];  // Help command
 
+  console.log("Version", await Node({ schema: schema1, argv: ["--version"], initial: { hello: "world" }, exitOnError: false }));
+
   // Test 1: Valid arguments
   console.log("Test 1 (Valid):", await Node({ schema: schema1, argv: argv1, initial: { hello: "world" }, exitOnError: false }));
 
