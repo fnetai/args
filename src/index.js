@@ -73,7 +73,7 @@ async function displaySchemaAsYaml(schema) {
     // const yamlRaw = await yamlProcessor.stringify(schema);
     // const highlighted = highlight(yamlRaw, { language: 'yaml', ignoreIllegals: true });
     // console.log(highlighted);
-    print({ data: schema });
+    print({ data: schema, type: "json-schema" });
   } catch (error) {
     console.error("Error displaying schema as YAML:", error);
   }
