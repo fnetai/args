@@ -47,13 +47,19 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
 
   // Help command: Provide a help menu if requested, before validation
   if (parsedArgs.version) {
+
+    const { default: url } = await import("node:url");
+    const { default: path } = await import("node:path");
+    const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
     const { default: fnetUpListFiles } = await import("@fnet/up-list-files");
-    const files = fnetUpListFiles({ pattern: "package.json", absolute: true });
+    const files = fnetUpListFiles({ dir: __dirname, pattern: "package.json", absolute: true });
+
     if (files.length > 0) {
       const { default: fs } = await import("node:fs");
       const { version } = JSON.parse(fs.readFileSync(files[0]));
       console.log(version);
     }
+    
     process.exit(0);
   }
 

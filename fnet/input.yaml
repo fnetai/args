@@ -19,5 +19,5 @@ properties:
     type: boolean
     description: Whether to exit the process on validation failure.
     default: true
-required:
-  - schema
+# required:
+#   - schema
