@@ -1,7 +1,6 @@
-import Ajv from "ajv/dist/2020.js";
 import minimist from "minimist";
-import print from "./print";
 import merge from "merge";
+import print from "./print";
 
 /**
  * CLI utility for parsing and validating command-line arguments based on a JSON Schema, supporting dot notation.
@@ -9,18 +8,30 @@ import merge from "merge";
  * @param {Object} args - The arguments for the utility.
  * @param {Object} args.schema - A valid JSON Schema for validating the arguments.
  * @param {Array} [args.argv] - An array of command-line arguments to be parsed and validated. Defaults to process.argv.
+ * @param {Function} [args.validate] - A precompiled validation function. If not provided, AJV will be dynamically imported to compile the schema.
  * @param {boolean} [args.exitOnError=true] - Whether to exit the process on validation failure. Defaults to true.
+ * @param {Object} [args.initial] - Initial arguments to merge with parsed arguments.
  * 
  * @returns {Object|null} The parsed and enriched arguments if valid, otherwise returns the error.
  */
-export default async ({ schema, argv = process.argv.slice(2), initial, exitOnError = true }) => {
-  // Initialize AJV with format and error support, and use defaults from the schema
-  const ajv = new Ajv({ allErrors: true, useDefaults: true, formats: { email: true }, strict: false });
+export default async ({ schema, argv = process.argv.slice(2), validate, initial, exitOnError = true }) => {
+  // Use the provided validate function if it exists, otherwise dynamically import AJV and compile a new one
+  if (!validate) {
+    const Ajv = (await import('ajv/dist/2020.js')).default;
+    const ajv = new Ajv({
+      allErrors: true,
+      useDefaults: true,
+      strict: false,
+    });
+    
+    if (typeof schema !== 'object' || schema === null) {
+      console.error("Invalid options: 'schema' must be a valid JSON Schema object.");
+      if (exitOnError) process.exit(1);
+      return null;
+    }
 
-  if (typeof schema !== 'object' || schema === null) {
-    console.error("Invalid options: 'schema' must be a valid JSON Schema object.");
-    if (exitOnError) process.exit(1);
-    return null;
+    // Compile the schema using AJV for validation
+    validate = ajv.compile(schema);
   }
 
   // Parse command-line arguments using minimist
@@ -33,24 +44,21 @@ export default async ({ schema, argv = process.argv.slice(2), initial, exitOnErr
     process.exit(0);
   }
 
-  // TODO: Merge initial arguments with parsedArgs if provided
+  // Merge initial arguments with parsedArgs if provided
   const targetArgs = initial ? merge.recursive(initial, parsedArgs) : parsedArgs;
 
-  // Compile the schema using AJV for validation and applying defaults
-  const validate = ajv.compile(schema);
+  // Validate the arguments
   const valid = validate(targetArgs);
 
   // If validation fails
   if (!valid) {
     console.error("Validation Errors:");
     print({ data: validate.errors });
-    // const highlighted = highlight(JSON.stringify(validate.errors, null, 2), { language: 'json', ignoreIllegals: true });
-    // console.log(highlighted);
     if (exitOnError) process.exit(1);
     else return { errors: validate.errors };
   }
 
-  // AJV has already modified parsedArgs in place, applying defaults where needed
+  // Return the validated and enriched arguments
   return targetArgs;
 };
 
