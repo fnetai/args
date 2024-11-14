@@ -1,13 +1,13 @@
 npm-default:
   type: npm
-  t::nd:enabled: true
-  version: "0.1.25"
+  t::nd::enabled: true
+  version: "0.1.27"
   params:
     name: "@fnet/args"
 
 pyip-default:
   type: pyip
   t::py::enabled: true
-  version: "0.1.26"
+  version: "0.1.27"
   params:
     name: "fnet_args"

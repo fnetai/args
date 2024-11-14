@@ -2,11 +2,18 @@
 
 ## Overview
 
-The `@fnet/args` library is designed to parse and validate command-line arguments in JavaScript applications using JSON Schema. It simplifies handling command-line inputs and ensures that they meet the specified requirements through seamless integration with schemas. Key features include parsing arguments, validating them against defined schemas, merging initial settings, and automatic conversion of schemas to a readable format.
+The `@fnet/args` library is a command-line utility designed to simplify the process of parsing and validating command-line arguments against a JSON Schema. Its core functionality includes:
+
+- Parsing command-line arguments using dot notation.
+- Validating arguments according to a provided JSON Schema.
+- Providing helpful error messages for invalid arguments.
+- Displaying usage information in YAML format upon request.
+
+This tool is particularly useful for Node.js developers who need to handle complex command-line inputs in a structured and validated manner.
 
 ## Installation
 
-To install `@fnet/args`, use either npm or yarn:
+To add `@fnet/args` to your project, you can use either npm or yarn:
 
 ```bash
 npm install @fnet/args
@@ -20,105 +27,104 @@ yarn add @fnet/args
 
 ## Usage
 
-### Parsing and Validating Command-Line Arguments
-
-To use `@fnet/args`, provide a JSON Schema for validation, and the library will parse the command-line arguments provided to your application. You can also merge initial arguments or provide custom validation functions.
+Here's a basic setup to get you started with using `@fnet/args` in your Node.js project:
 
 ```javascript
 import parseArgs from '@fnet/args';
 
-// Define a JSON Schema for validation
 const schema = {
-  type: 'object',
+  type: "object",
   properties: {
-    port: { type: 'number' },
-    host: { type: 'string' }
+    name: { type: "string" },
+    age: { type: "number" }
   },
-  required: ['port']
+  required: ["name", "age"]
 };
 
-// Parse and validate command-line arguments
-const args = parseArgs({
-  schema,
-  exitOnError: true // Exit the process if validation fails
-});
+async function main() {
+  const args = await parseArgs({ schema });
 
-// Use args.host and args.port safely, as they are validated
-console.log(`Server running at http://${args.host}:${args.port}`);
-```
-
-### Displaying Help or Version Information
-
-You can also add functionality to display help or version information:
-
-```javascript
-const args = parseArgs({
-  schema,
-  packageCallback: async () => {
-    return {
-      name: 'YourAppName',
-      version: '1.0.0'
-    };
+  if (args.errors) {
+    console.error("Argument validation failed:", args.errors);
+  } else {
+    console.log("Parsed arguments:", args);
   }
-});
+}
 
-// Now, `--help` or `--version` commands will display respective information
+main();
 ```
 
 ## Examples
 
-### Basic Example
+Here are a few practical examples demonstrating the core functionality of `@fnet/args`.
+
+### Example 1: Basic Argument Parsing
+
+This example shows how to parse a simple set of command-line arguments typical in Node.js applications.
 
 ```javascript
-// Assuming CLI input: node script.js --port 8080 --host localhost
-
 const schema = {
-  type: 'object',
+  type: "object",
   properties: {
-    port: { type: 'number' },
-    host: { type: 'string' }
-  }
+    input: { type: "string" },
+    output: { type: "string" }
+  },
+  required: ["input", "output"]
 };
 
-const parsed = parseArgs({ schema });
-console.log(parsed.port); // 8080
-console.log(parsed.host); // 'localhost'
+parseArgs({ schema })
+  .then(args => {
+    console.log("Input File:", args.input);
+    console.log("Output File:", args.output);
+  });
 ```
 
-### Initial Arguments
+### Example 2: Displaying Help Information
+
+Enable users to access help information when the `--help` flag is used.
 
 ```javascript
-const defaultArgs = { host: '127.0.0.1' };
 const schema = {
-  type: 'object',
+  type: "object",
   properties: {
-    port: { type: 'number' },
-    host: { type: 'string' }
-  }
+    help: { type: "boolean" },
+  },
+  required: []
 };
 
-const args = parseArgs({
-  schema,
-  initial: defaultArgs
-});
-
-console.log(args.host); // If `--host` is not provided, defaults to '127.0.0.1'
+parseArgs({ schema })
+  .then(args => {
+    if (args.help) {
+      console.log("Usage: node your-script.js --input <file> --output <file>");
+    }
+  });
 ```
 
-### Using a Custom Validation Function
+### Example 3: Initial Argument Values and Merging
+
+This shows how to merge command-line arguments with initial values.
 
 ```javascript
-import Ajv from 'ajv';
+const initialArgs = {
+  input: "default_input.txt"
+};
 
-const ajv = new Ajv();
-const customValidate = ajv.compile(schema);
+const schema = {
+  type: "object",
+  properties: {
+    input: { type: "string" },
+    output: { type: "string" }
+  },
+  required: ["output"]
+};
 
-const args = parseArgs({
-  schema,
-  validate: customValidate
-});
+parseArgs({ schema, initial: initialArgs })
+  .then(args => {
+    console.log("Merged Input File:", args.input); // Uses provided or default input
+    console.log("Output File:", args.output);
+  });
 ```
 
 ## Acknowledgement
 
-This library relies on `minimist` for argument parsing and `ajv` for JSON Schema validation (dynamically imported if needed). These dependencies ensure robust parsing and validation capabilities out of the box.
+We acknowledge the usage of libraries like `minimist` for argument parsing and `ajv` for JSON Schema validation, which help in enhancing the capabilities of `@fnet/args`.

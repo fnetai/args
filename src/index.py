@@ -54,7 +54,7 @@ def validate_and_enrich(data, schema, validate_func=None):
     """
     Validate and enrich arguments using a JSON Schema.
     """
-    # Varsayılan değerleri uygula
+    # Apply default values from schema
     apply_defaults(schema, data)
     
     if validate_func:
@@ -62,6 +62,7 @@ def validate_and_enrich(data, schema, validate_func=None):
     else:
         validator = Draft202012Validator(schema)
         errors = sorted(validator.iter_errors(data), key=lambda e: e.path)
+        # Print validation errors if any
         if errors:
             for error in errors:
                 console.print(f"[bold red]Validation error: {error.message}[/bold red]")
@@ -99,7 +100,7 @@ def default(schema, argv=None, validate_func=None, initial=None, exit_on_error=T
     argv = argv or sys.argv[1:]
     args = parse_args(argv)
 
-    # Display help
+    # Handle help option
     if args.get("help"):
         if package_callback:
             package_info = package_callback()
@@ -107,44 +108,44 @@ def default(schema, argv=None, validate_func=None, initial=None, exit_on_error=T
         display_schema_as_yaml(schema)
         sys.exit(0)
 
-    # Display version
+    # Handle version option
     if args.get("version") and package_callback:
         package_info = package_callback()
         console.print(f"[bold cyan]{package_info.get('version')}[/bold cyan]")
         sys.exit(0)
 
-    # Parse arguments from --args
+    # Parse additional arguments
     parsed_args = parse_key_value_args(args.get("args") or [])
 
-    # Merge arguments
+    # Merge with initial arguments
     merged_args = merge_args(initial, parsed_args)
 
-    # Enrich and validate arguments
+    # Validate and enrich arguments
     enriched_args = validate_and_enrich(merged_args, schema, validate_func)
 
     return enriched_args
 
-# if __name__ == "__main__":
-#     # Define a sample JSON Schema
-#     schema = {
-#         "type": "object",
-#         "properties": {
-#             "name": {"type": "string", "default": "Guest"},
-#             "age": {"type": "integer", "minimum": 0, "default": 18},
-#             "is_admin": {"type": "boolean", "default": False}
-#         },
-#         "required": ["name"]
-#     }
+if __name__ == "__main__":
+    # Define a sample JSON Schema
+    schema = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "default": "Guest"},
+            "age": {"type": "integer", "minimum": 0, "default": 18},
+            "is_admin": {"type": "boolean", "default": False}
+        },
+        "required": ["name"]
+    }
 
-#     # Define a sample package callback
-#     def package_callback():
-#         return {"name": "Test CLI Utility", "version": "1.0.0"}
+    # Define a sample package callback
+    def package_callback():
+        return {"name": "Test CLI Utility", "version": "1.0.0"}
 
-#     # Example argv inputs for testing
-#     result = default(
-#         schema=schema,
-#         argv=sys.argv[1:],
-#         package_callback=package_callback,
-#         initial={"is_admin": True}
-#     )
-#     print("Final Result:", result)
+    # Example argv inputs for testing
+    result = default(
+        schema=schema,
+        argv=sys.argv[1:],
+        package_callback=package_callback,
+        initial={"is_admin": True}
+    )
+    print("Final Result:", result)
