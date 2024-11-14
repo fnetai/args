@@ -10,8 +10,9 @@ features:
   iife: false
   app: false
   t::prod::cli: false
+  t::py::s::runtime.type: "python"
 
-dependencies:
+t::nd:dependencies:
   - package: "minimist"
     version: "^1"
     dev: true

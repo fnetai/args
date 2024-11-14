@@ -1,6 +1,13 @@
 npm-default:
   type: npm
-  enabled: true
+  t::nd:enabled: true
   version: "0.1.25"
   params:
     name: "@fnet/args"
+
+pyip-default:
+  type: npm
+  t::py::enabled: true
+  version: "0.1.25"
+  params:
+    name: "fnet_args"
