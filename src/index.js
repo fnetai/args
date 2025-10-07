@@ -1,4 +1,4 @@
-import minimist from "minimist";
+import yargsParser from "yargs-parser";
 import merge from "merge";
 
 /**
@@ -27,9 +27,9 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
     validate = ajv.compile(schema);
   }
 
-  // Parse command-line arguments using minimist
-  const parsedArgs = minimist(argv);
-  delete parsedArgs._;  // Remove minimist's "_" property
+  // Parse command-line arguments using yargs-parser
+  const parsedArgs = yargsParser(argv);
+  delete parsedArgs._;  // Remove yargs-parser's "_" property
 
   // Provide a help menu when --help is requested
   if (parsedArgs.help) {

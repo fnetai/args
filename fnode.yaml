@@ -1,0 +1,13 @@
+name: args
+
+ai::name: "@fnet/args"
+s::repo.url: https://gitlab.com/fnetai/args.git
+
+input: g::file://./fnet/input.yaml
+
+features:
+  json: true
+  iife: false
+  app: false
+  cli: false
+  t::py::s::runtime.type: "python"
