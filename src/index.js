@@ -35,7 +35,7 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
   if (parsedArgs.help) {
     if (packageCallback) {
       const { name, version } = await packageCallback();
-      console.log(`Usage: ${name} ${version}`);  
+      console.log(`Usage: ${name} ${version}`);
     }
     await displaySchemaAsYaml(schema);  // Display schema as YAML
     process.exit(0);
@@ -88,87 +88,89 @@ async function displaySchemaAsYaml(schema) {
 async function print({ data, type }) {
   // ANSI escape codes for neutral colors suitable for both light and dark themes
   const colors = {
-      keyColor: "\x1b[33m",   // Yellow for standard keys
-      valueColor: "\x1b[36m", // Cyan for values
-      schemaPropertyColor: "\x1b[1m\x1b[35m", // Bold and Purple for property keys under 'properties'
-      reset: "\x1b[0m"        // Reset color and bold
+    keyColor: "\x1b[33m",   // Yellow for standard keys
+    valueColor: "\x1b[36m", // Cyan for values
+    schemaPropertyColor: "\x1b[1m\x1b[35m", // Bold and Purple for property keys under 'properties'
+    reset: "\x1b[0m"        // Reset color and bold
   };
 
   // Default function for converting a JS object to YAML format
   const defaultConvertToYaml = (obj, indent = 0) => {
-      const indentation = '  '.repeat(indent);
+    const indentation = '  '.repeat(indent);
 
-      if (Array.isArray(obj)) {
-          return obj
-              .map(item => `${indentation}- ${defaultConvertToYaml(item, indent + 1).trimStart()}`)
-              .join('\n');
-      } else if (typeof obj === 'object' && obj !== null) {
-          return Object.keys(obj)
-              .filter(key => typeof obj[key] !== 'function') // Exclude functions
-              .map(key => {
-                  const value = obj[key];
-                  if (typeof value === 'object' && value !== null) {
-                      return `${indentation}${colors.keyColor}${key}:${colors.reset}\n${defaultConvertToYaml(value, indent + 1)}`;
-                  } else {
-                      // Primitive value in the same line as the key
-                      return `${indentation}${colors.keyColor}${key}:${colors.reset} ${colors.valueColor}${value}${colors.reset}`;
-                  }
-              })
-              .join('\n');
-      } else if (typeof obj !== 'function') {
-          return `${indentation}${colors.valueColor}${obj}${colors.reset}`;
-      } else {
-          return ''; // Exclude functions
-      }
+    if (Array.isArray(obj)) {
+      return obj
+        .map(item => `${indentation}- ${defaultConvertToYaml(item, indent + 1).trimStart()}`)
+        .join('\n');
+    } else if (typeof obj === 'object' && obj !== null) {
+      return Object.keys(obj)
+        .filter(key => typeof obj[key] !== 'function') // Exclude functions
+        .map(key => {
+          const value = obj[key];
+          if (typeof value === 'object' && value !== null) {
+            return `${indentation}${colors.keyColor}${key}:${colors.reset}\n${defaultConvertToYaml(value, indent + 1)}`;
+          } else {
+            // Primitive value in the same line as the key
+            return `${indentation}${colors.keyColor}${key}:${colors.reset} ${colors.valueColor}${value}${colors.reset}`;
+          }
+        })
+        .join('\n');
+    } else if (typeof obj !== 'function') {
+      return `${indentation}${colors.valueColor}${obj}${colors.reset}`;
+    } else {
+      return ''; // Exclude functions
+    }
   };
 
   // JSON Schema-specific conversion function
   const jsonSchemaConvertToYaml = (obj, indent = 0, isInProperties = false) => {
-      const indentation = '  '.repeat(indent);
+    const indentation = '  '.repeat(indent);
 
-      if (Array.isArray(obj)) {
-          return obj
-              .map(item => `${indentation}- ${jsonSchemaConvertToYaml(item, indent + 1, isInProperties).trimStart()}`)
-              .join('\n');
-      } else if (typeof obj === 'object' && obj !== null) {
-          return Object.keys(obj)
-              .filter(key => typeof obj[key] !== 'function') // Exclude functions
-              .map(key => {
-                  const value = obj[key];
-                  let keyColor = colors.keyColor;
+    if (Array.isArray(obj)) {
+      return obj
+        .map(item => `${indentation}- ${jsonSchemaConvertToYaml(item, indent + 1, isInProperties).trimStart()}`)
+        .join('\n');
+    } else if (typeof obj === 'object' && obj !== null) {
+      return Object.keys(obj)
+        .filter(key => typeof obj[key] !== 'function') // Exclude functions
+        .map(key => {
+          const value = obj[key];
+          let keyColor = colors.keyColor;
 
-                  // Apply special color and bold to property keys in 'properties'
-                  if (isInProperties && typeof value === 'object') {
-                      keyColor = colors.schemaPropertyColor;
-                  }
+          // Apply special color and bold to property keys in 'properties'
+          if (isInProperties && typeof value === 'object') {
+            keyColor = colors.schemaPropertyColor;
+          }
 
-                  // Check for entering 'properties' block
-                  if (key === 'properties') {
-                      return `${indentation}${keyColor}${key}:${colors.reset}\n${jsonSchemaConvertToYaml(value, indent + 1, true)}`;
-                  }
+          // Check for entering 'properties' block
+          if (key === 'properties') {
+            return `${indentation}${keyColor}${key}:${colors.reset}\n${jsonSchemaConvertToYaml(value, indent + 1, true)}`;
+          }
 
-                  if (typeof value === 'object' && value !== null) {
-                      return `${indentation}${keyColor}${key}:${colors.reset}\n${jsonSchemaConvertToYaml(value, indent + 1, false)}`;
-                  } else {
-                      // Primitive value on the same line as the key
-                      return `${indentation}${keyColor}${key}:${colors.reset} ${colors.valueColor}${value}${colors.reset}`;
-                  }
-              })
-              .join('\n');
-      } else if (typeof obj !== 'function') {
-          return `${indentation}${colors.valueColor}${obj}${colors.reset}`;
-      } else {
-          return ''; // Exclude functions
-      }
+          if (typeof value === 'object' && value !== null) {
+            return `${indentation}${keyColor}${key}:${colors.reset}\n${jsonSchemaConvertToYaml(value, indent + 1, false)}`;
+          } else {
+            // Primitive value on the same line as the key
+            return `${indentation}${keyColor}${key}:${colors.reset} ${colors.valueColor}${value}${colors.reset}`;
+          }
+        })
+        .join('\n');
+    } else if (typeof obj !== 'function') {
+      return `${indentation}${colors.valueColor}${obj}${colors.reset}`;
+    } else {
+      return ''; // Exclude functions
+    }
   };
 
   // Choose conversion function based on 'type'
   let yamlString;
   if (type === 'json-schema') {
-      yamlString = jsonSchemaConvertToYaml(data);
+    yamlString = jsonSchemaConvertToYaml(data);
   } else {
-      yamlString = defaultConvertToYaml(data); // Default behavior
+    yamlString = defaultConvertToYaml(data); // Default behavior
   }
 
   console.log(yamlString);
 };
+
+export { yargsParser as parser };

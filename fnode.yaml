@@ -10,4 +10,5 @@ features:
   iife: false
   app: false
   cli: false
+  s::runtime.type: "bun"
   t::py::s::runtime.type: "python"
