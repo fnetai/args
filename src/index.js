@@ -173,4 +173,4 @@ async function print({ data, type }) {
   console.log(yamlString);
 };
 
-export { yargsParser as parser };
+export { yargsParser as parseArgs };
