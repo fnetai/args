@@ -1,0 +1,13 @@
+# What this repo tells the Flownet expert about itself.
+#
+# Everything under .justai/ is synced by fnetai/expert-sync into the `flownet` dataset. The
+# reference is for someone, a developer or an agent, who runs the command line program of a
+# Flownet project and wants to know how its flags are read.
+#
+#   src/                      the node: the parser, the schema it is told, --help and --version
+#   test/flags.test.js        what a flag becomes, shown by what is checked
+sources:
+  - dir: src
+    patterns: ["index.js"]
+  - dir: test
+    patterns: ["*.js"]

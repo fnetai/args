@@ -27,8 +27,9 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
     validate = ajv.compile(schema);
   }
 
-  // Parse command-line arguments using yargs-parser
-  const parsedArgs = yargsParser(argv);
+  // Parse command-line arguments using yargs-parser, told by the schema which flags are
+  // booleans and which are text (see parserOptions)
+  const parsedArgs = yargsParser(argv, parserOptions(schema));
   delete parsedArgs._;  // Remove yargs-parser's "_" property
 
   // Provide a help menu when --help is requested
@@ -67,6 +68,36 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
   // Return the validated and enriched arguments
   return targetArgs;
 };
+
+/**
+ * What the schema tells the parser. Without it, yargs-parser reads every flag the same way:
+ *   --verbose false   gave the text "false", which a boolean property refused
+ *   --port 8080       gave the number 8080, which a string property refused
+ * With it, a boolean property takes --flag, --no-flag, --flag false, --flag=true; a string
+ * property keeps its value as written (8080 stays "8080"). A flag left out is still left out,
+ * so the schema's default applies. Nested properties are named with dots (--server.port),
+ * as yargs-parser reads them.
+ *
+ * A property is a boolean (or a string) when its type is that, alone or with null; a property
+ * whose type allows several kinds is left to the parser, as before.
+ */
+export function parserOptions(schema) {
+  const boolean = [];
+  const string = [];
+  const only = (type, kind) => type === kind || (Array.isArray(type) && type.length > 0 && type.every((t) => t === kind || t === 'null') && type.includes(kind));
+  const walk = (node, prefix, depth) => {
+    if (!node || typeof node !== 'object' || depth > 8) return;
+    for (const [key, property] of Object.entries(node.properties || {})) {
+      if (!property || typeof property !== 'object') continue;
+      const name = prefix ? `${prefix}.${key}` : key;
+      if (only(property.type, 'boolean')) boolean.push(name);
+      else if (only(property.type, 'string')) string.push(name);
+      else if (property.properties) walk(property, name, depth + 1);
+    }
+  };
+  walk(schema, '', 0);
+  return { boolean, string, configuration: { 'boolean-negation': true } };
+}
 
 /**
  * Displays the JSON schema in YAML format using the @fnet/yaml library and highlights it using cli-highlight.
