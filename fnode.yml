@@ -1,0 +1,16 @@
+name: args
+
+ai::name: "@fnet/args"
+s::repo.url: https://github.com/fnetai/args.git
+
+input: g::file://./fnet/input.yaml
+
+features:
+  json: true
+  iife: false
+  app: false
+  cli: false
+  # The node runtime (rollup) on purpose: it builds an ES module and a CommonJS library, and
+  # the programs of node-runtime projects take this package with require().
+  # s::runtime.type: "bun"
+  t::py::s::runtime.type: "python"
