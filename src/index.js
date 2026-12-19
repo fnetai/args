@@ -175,7 +175,7 @@ function coerceBySchema(obj, schemaNode, rootSchema, depth = 0) {
         const flattened = [];
         const itemsAreArrays = isPlainObject(itemSchema) && onlyType(itemSchema.type, 'array');
         for (const el of val) {
-          if (!itemsAreArrays && typeof el === 'string' && el.trimStart().startsWith('[')) {
+          if (!itemsAreArrays && typeof el === 'string' && el.startsWith('[')) {
             try {
               const parsed = JSON.parse(el);
               if (Array.isArray(parsed)) {
@@ -191,7 +191,7 @@ function coerceBySchema(obj, schemaNode, rootSchema, depth = 0) {
         out[key] = flattened;
       } else if (val === null && allowsNull(prop.type)) {
         out[key] = null;
-      } else if (typeof val === 'string' && val.trimStart().startsWith('[')) {
+      } else if (typeof val === 'string' && val.startsWith('[')) {
         try {
           const parsed = JSON.parse(val);
           if (Array.isArray(parsed)) {

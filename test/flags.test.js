@@ -268,6 +268,9 @@ describe('object JSON string flags and single-value array flags (fnetai/cli#272)
     expect(await parse({ schema: objArrSchema, argv: ['--tags', '007'], exitOnError: false })).toEqual({ tags: ['007'] });
     expect(await parse({ schema: objArrSchema, argv: ['--tags', 'x', '--tags', 'y'], exitOnError: false })).toEqual({ tags: ['x', 'y'] });
     expect(await parse({ schema: objArrSchema, argv: ['--tags', '["x","y"]'], exitOnError: false })).toEqual({ tags: ['x', 'y'] });
+    // Leading space before '[' stays a literal string (matches Rust raw.starts_with('['))
+    expect(await parse({ schema: objArrSchema, argv: ['--tags', ' ["x","y"]'], exitOnError: false })).toEqual({ tags: [' ["x","y"]'] });
+    expect(await parse({ schema: objArrSchema, argv: ['--tags', 'a', '--tags', ' ["b","c"]'], exitOnError: false })).toEqual({ tags: ['a', ' ["b","c"]'] });
     expect(await parse({ schema: objArrSchema, argv: ['--nums', '42'], exitOnError: false })).toEqual({ nums: [42] });
     expect(await parse({ schema: objArrSchema, argv: ['--objs', '{"k":1}'], exitOnError: false })).toEqual({ objs: [{ k: 1 }] });
 
