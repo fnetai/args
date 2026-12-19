@@ -84,8 +84,7 @@ default: true }`, no flag gives `true`, and only `--no-system` (or `--system fal
 - `--fargs <name>` (when the project says `features.cli.fargs`) reads `<name>.fnet` with
   `@fnet/config` and takes its content as the starting arguments; the flags are merged over
   them.
-- Values that do not fit the schema print `Validation Errors:` with each error, and the program
-  exits with 1.
+- Values that do not fit the schema print `Validation Errors:` and each error to **stderr** (leaving stdout empty, with ANSI colours only when stderr is a TTY without `NO_COLOR`, or when `FORCE_COLOR` enables them — since 0.1.36, fnetai/cli#265), and the program exits with 1.
 
 ## What changed in 0.1.35
 
@@ -101,6 +100,13 @@ Up to 0.1.34 the parser was not told the schema:
 So a schema no longer needs to leave `type: string` off a value that can be all digits, and a
 boolean can be written as `--flag false`. Every other flag reads as before. A project takes
 0.1.35 at its next build (the templates ask for `^0.1`).
+
+## What changed in 0.1.36
+
+Validation errors (`Validation Errors:` and the formatted error list) are written to **stderr**
+instead of splitting the header on stderr and the list on stdout (fnetai/cli#265). ANSI colours
+are emitted only when the target stream is a TTY and `NO_COLOR` is unset (`FORCE_COLOR` overrides).
+`--help` continues to write to stdout.
 
 ## What it was tried with
 
