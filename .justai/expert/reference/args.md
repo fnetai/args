@@ -61,6 +61,8 @@ The type the schema gives a property decides how its flag is read (since 0.1.35)
 | `type: string` | `--port 8080`, `--code 007` | `"8080"`, `"007"`: text, as written |
 | | `--name` with no value | `""` |
 | `type: integer` / `number` | `--port 8080` | `8080` |
+| `type: object` | `--opts '{"a":5}'` | `{ a: 5 }` (parsed as JSON and deep-merged over initial/`--json` values; invalid JSON fails validation instead of merging character by character) |
+| `type: array` | `--tags x`, `--tags '["a","b"]'`, `--tags a --tags b` | `["x"]`, `["a", "b"]` (single value is wrapped into a 1-element array; `items: { type: string }` keeps digits as text) |
 | another type, or several (`[string, number]`) | | as `yargs-parser` reads it: digits become a number |
 | any, written twice | `--tag a --tag b` | `["a", "b"]` |
 | nested (`properties` inside a property) | `--server.port 8080` | `{ server: { port: … } }`, by the nested type |
@@ -107,6 +109,15 @@ Validation errors (`Validation Errors:` and the formatted error list) are writte
 instead of splitting the header on stderr and the list on stdout (fnetai/cli#265). ANSI colours
 are emitted only when the target stream is a TTY and `NO_COLOR` is unset (`FORCE_COLOR` overrides).
 `--help` continues to write to stdout.
+
+## What changed in 0.1.37
+
+- `type: object` flags given as a JSON object string (`--opts '{"a":5}'`) are parsed as JSON and
+  deep-merged over `initial` / `--json` instead of being merged character by character; invalid
+  JSON fails validation with `must be object` (fnetai/cli#272).
+- `type: array` flags given a single value (`--tags x`) are wrapped as a 1-element array (`["x"]`),
+  JSON array strings (`--tags '["a","b"]'`) are parsed, and `items: { type: string }` preserves
+  digit strings like `"007"`.
 
 ## What it was tried with
 
