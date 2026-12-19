@@ -60,7 +60,7 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
   // If validation fails, handle error reporting and process exiting
   if (!valid) {
     console.error("Validation Errors:");
-    print({ data: validate.errors });
+    print({ data: validate.errors, stream: 'stderr' });
     if (exitOnError) process.exit(1);
     else return { errors: validate.errors };
   }
@@ -112,18 +112,51 @@ async function displaySchemaAsYaml(schema) {
   }
 }
 
+function colorsEnabled(stream, env = process.env) {
+  if (env.FORCE_COLOR !== undefined) {
+    const value = String(env.FORCE_COLOR).trim().toLowerCase();
+    return value !== '0' && value !== 'false';
+  }
+  if (env.NO_COLOR !== undefined && env.NO_COLOR !== '') {
+    return false;
+  }
+  if (env.NODE_DISABLE_COLORS !== undefined && env.NODE_DISABLE_COLORS !== '') {
+    return false;
+  }
+  if (!stream || !stream.isTTY) {
+    return false;
+  }
+  if (env.TERM === 'dumb') {
+    return false;
+  }
+  if (typeof stream.hasColors === 'function') {
+    return env === process.env ? stream.hasColors() : stream.hasColors(env);
+  }
+  return true;
+}
+
 /**
  * Converts a JavaScript object or JSON Schema to YAML format with colored keys and values,
- * excluding functions. Logs the result to the console with colored output.
+ * excluding functions. Logs the result to the chosen stream with TTY/NO_COLOR/FORCE_COLOR-aware colors.
  */
-async function print({ data, type }) {
+async function print({ data, type, stream = 'stdout' }) {
+  const targetStream = stream === 'stderr' ? process.stderr : process.stdout;
+  const useColors = colorsEnabled(targetStream);
+
   // ANSI escape codes for neutral colors suitable for both light and dark themes
-  const colors = {
-    keyColor: "\x1b[33m",   // Yellow for standard keys
-    valueColor: "\x1b[36m", // Cyan for values
-    schemaPropertyColor: "\x1b[1m\x1b[35m", // Bold and Purple for property keys under 'properties'
-    reset: "\x1b[0m"        // Reset color and bold
-  };
+  const colors = useColors
+    ? {
+        keyColor: "\x1b[33m",   // Yellow for standard keys
+        valueColor: "\x1b[36m", // Cyan for values
+        schemaPropertyColor: "\x1b[1m\x1b[35m", // Bold and Purple for property keys under 'properties'
+        reset: "\x1b[0m"        // Reset color and bold
+      }
+    : {
+        keyColor: '',
+        valueColor: '',
+        schemaPropertyColor: '',
+        reset: ''
+      };
 
   // Default function for converting a JS object to YAML format
   const defaultConvertToYaml = (obj, indent = 0) => {
@@ -201,7 +234,8 @@ async function print({ data, type }) {
     yamlString = defaultConvertToYaml(data); // Default behavior
   }
 
-  console.log(yamlString);
+  if (stream === 'stderr') console.error(yamlString);
+  else console.log(yamlString);
 };
 
 export { yargsParser as argsParser };
