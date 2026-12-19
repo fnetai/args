@@ -1,5 +1,4 @@
 import yargsParser from "yargs-parser";
-import merge from "merge";
 
 /**
  * CLI utility for parsing and validating command-line arguments based on a JSON Schema, supporting dot notation.
@@ -51,8 +50,9 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
     process.exit(0);
   }
 
-  // Merge initial arguments with parsedArgs if provided
-  const targetArgs = initial ? merge.recursive(initial, parsedArgs) : parsedArgs;
+  // Coerce schema-typed object JSON strings and single-value array flags, then deep-merge over initial
+  const coercedArgs = coerceBySchema(parsedArgs, schema, schema);
+  const targetArgs = initial ? deepMerge(initial, coercedArgs) : coercedArgs;
 
   // Validate the arguments
   const valid = validate(targetArgs);
@@ -81,18 +81,154 @@ export default async ({ schema, argv = process.argv.slice(2), validate, initial,
  * A property is a boolean (or a string) when its type is that, alone or with null; a property
  * whose type allows several kinds is left to the parser, as before.
  */
+const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const onlyType = (type, kind) => type === kind || (Array.isArray(type) && type.length > 0 && type.every((t) => t === kind || t === 'null') && type.includes(kind));
+const allowsNull = (type) => type === 'null' || (Array.isArray(type) && type.includes('null'));
+
+function resolveRef(node, root, depth = 0) {
+  if (!isPlainObject(node) || depth > 8) return node;
+  if (typeof node.$ref !== 'string' || !node.$ref.startsWith('#/')) return node;
+  let cur = root;
+  for (const rawSeg of node.$ref.slice(2).split('/')) {
+    const seg = rawSeg.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (!isPlainObject(cur) || !Object.prototype.hasOwnProperty.call(cur, seg)) return node;
+    cur = cur[seg];
+  }
+  return resolveRef(cur, root, depth + 1);
+}
+
+function sanitizeValue(v) {
+  if (Array.isArray(v)) return v.map(sanitizeValue);
+  if (!isPlainObject(v)) return v;
+  const out = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    out[k] = sanitizeValue(val);
+  }
+  return out;
+}
+
+function deepMerge(base, override) {
+  const out = isPlainObject(base) ? sanitizeValue(base) : {};
+  if (!isPlainObject(override)) return out;
+  for (const [k, v] of Object.entries(override)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    out[k] = isPlainObject(out[k]) && isPlainObject(v) ? deepMerge(out[k], v) : sanitizeValue(v);
+  }
+  return out;
+}
+
+function coerceBySchema(obj, schemaNode, rootSchema, depth = 0) {
+  if (!isPlainObject(obj) || depth > 16) return obj;
+  const node = resolveRef(schemaNode, rootSchema);
+  if (!isPlainObject(node) || !isPlainObject(node.properties)) return sanitizeValue(obj);
+
+  const out = sanitizeValue(obj);
+  for (const [key, val] of Object.entries(out)) {
+    if (!Object.prototype.hasOwnProperty.call(node.properties, key)) continue;
+    const prop = resolveRef(node.properties[key], rootSchema);
+    if (!isPlainObject(prop)) continue;
+
+    if (onlyType(prop.type, 'object')) {
+      if (typeof val === 'string') {
+        try {
+          const parsed = JSON.parse(val);
+          if (isPlainObject(parsed)) {
+            out[key] = coerceBySchema(sanitizeValue(parsed), prop, rootSchema, depth + 1);
+          } else if (parsed === null && allowsNull(prop.type)) {
+            out[key] = null;
+          }
+        } catch {
+          // Leave raw string so Ajv reports a validation type error.
+        }
+      } else if (isPlainObject(val)) {
+        out[key] = coerceBySchema(val, prop, rootSchema, depth + 1);
+      }
+      continue;
+    }
+
+    if (onlyType(prop.type, 'array')) {
+      const itemSchema = resolveRef(prop.items, rootSchema);
+      const coerceItem = (item) => {
+        if (isPlainObject(itemSchema) && onlyType(itemSchema.type, 'object')) {
+          if (typeof item === 'string') {
+            try {
+              const parsed = JSON.parse(item);
+              if (isPlainObject(parsed)) {
+                return coerceBySchema(sanitizeValue(parsed), itemSchema, rootSchema, depth + 1);
+              }
+              if (parsed === null && allowsNull(itemSchema.type)) return null;
+            } catch {
+              return item;
+            }
+          } else if (isPlainObject(item)) {
+            return coerceBySchema(item, itemSchema, rootSchema, depth + 1);
+          }
+        } else if (isPlainObject(itemSchema) && onlyType(itemSchema.type, 'boolean') && typeof item === 'string') {
+          if (item === 'true') return true;
+          if (item === 'false') return false;
+        }
+        return item;
+      };
+
+      if (Array.isArray(val)) {
+        const flattened = [];
+        const itemsAreArrays = isPlainObject(itemSchema) && onlyType(itemSchema.type, 'array');
+        for (const el of val) {
+          if (!itemsAreArrays && typeof el === 'string' && el.trimStart().startsWith('[')) {
+            try {
+              const parsed = JSON.parse(el);
+              if (Array.isArray(parsed)) {
+                for (const p of parsed) flattened.push(coerceItem(sanitizeValue(p)));
+                continue;
+              }
+            } catch {
+              // Fall through as single item.
+            }
+          }
+          flattened.push(coerceItem(el));
+        }
+        out[key] = flattened;
+      } else if (val === null && allowsNull(prop.type)) {
+        out[key] = null;
+      } else if (typeof val === 'string' && val.trimStart().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(val);
+          if (Array.isArray(parsed)) {
+            out[key] = parsed.map((p) => coerceItem(sanitizeValue(p)));
+          }
+        } catch {
+          // Leave raw invalid JSON array string so Ajv reports a validation type error.
+        }
+      } else {
+        out[key] = [coerceItem(val)];
+      }
+      continue;
+    }
+
+    if (isPlainObject(val) && isPlainObject(prop.properties)) {
+      out[key] = coerceBySchema(val, prop, rootSchema, depth + 1);
+    }
+  }
+  return out;
+}
+
 export function parserOptions(schema) {
   const boolean = [];
   const string = [];
-  const only = (type, kind) => type === kind || (Array.isArray(type) && type.length > 0 && type.every((t) => t === kind || t === 'null') && type.includes(kind));
-  const walk = (node, prefix, depth) => {
+  const walk = (rawNode, prefix, depth) => {
+    const node = resolveRef(rawNode, schema);
     if (!node || typeof node !== 'object' || depth > 8) return;
-    for (const [key, property] of Object.entries(node.properties || {})) {
+    for (const [key, rawProperty] of Object.entries(node.properties || {})) {
+      const property = resolveRef(rawProperty, schema);
       if (!property || typeof property !== 'object') continue;
       const name = prefix ? `${prefix}.${key}` : key;
-      if (only(property.type, 'boolean')) boolean.push(name);
-      else if (only(property.type, 'string')) string.push(name);
-      else if (property.properties) walk(property, name, depth + 1);
+      if (onlyType(property.type, 'boolean')) boolean.push(name);
+      else if (onlyType(property.type, 'string')) string.push(name);
+      else if (onlyType(property.type, 'array')) {
+        const items = resolveRef(property.items, schema);
+        if (items && onlyType(items.type, 'string')) string.push(name);
+      } else if (property.properties) walk(property, name, depth + 1);
     }
   };
   walk(schema, '', 0);

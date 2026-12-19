@@ -146,3 +146,133 @@ describe('validation error output stream and colors (fnetai/cli#265)', () => {
     expect(res.stdout).not.toMatch(/\x1b\[/);
   }, 60_000);
 });
+
+describe('object JSON string flags and single-value array flags (fnetai/cli#272)', () => {
+  const objArrSchema = {
+    type: 'object',
+    properties: {
+      opts: {
+        type: 'object',
+        properties: {
+          a: { type: 'number' },
+          b: { type: 'number' },
+          nested: { type: 'object', properties: { flag: { type: 'boolean' } } },
+        },
+      },
+      tags: { type: 'array', items: { type: 'string' } },
+      nums: { type: 'array', items: { type: 'integer' } },
+      objs: { type: 'array', items: { type: 'object' } },
+      nullableObj: { type: ['object', 'null'] },
+    },
+  };
+
+  test('object flag given as JSON string parses and deep-merges over initial (no char-by-char merge)', async () => {
+    const initial = { opts: { a: 1, b: 2, nested: { flag: true } } };
+    const res = await parse({
+      schema: objArrSchema,
+      initial,
+      argv: ['--opts', '{"a":5}'],
+      exitOnError: false,
+    });
+    expect(res).toEqual({ opts: { a: 5, b: 2, nested: { flag: true } } });
+    // Caller initial object is not mutated
+    expect(initial).toEqual({ opts: { a: 1, b: 2, nested: { flag: true } } });
+
+    // Freeform type: object (without properties) and local $ref also parse & deep-merge
+    const refSchema = {
+      type: 'object',
+      $defs: {
+        FreeObj: { type: 'object' },
+      },
+      properties: {
+        free: { type: 'object' },
+        viaRef: { $ref: '#/$defs/FreeObj' },
+      },
+    };
+    expect(
+      await parse({
+        schema: refSchema,
+        initial: { free: { a: 1, b: 2 }, viaRef: { x: 1, y: 2 } },
+        argv: ['--free', '{"a":5}', '--viaRef', '{"x":9}'],
+        exitOnError: false,
+      })
+    ).toEqual({ free: { a: 5, b: 2 }, viaRef: { x: 9, y: 2 } });
+  });
+
+  test('object flag given as JSON string works without initial and for nested object properties', async () => {
+    const standalone = await parse({
+      schema: objArrSchema,
+      argv: ['--opts', '{"a":5}'],
+      exitOnError: false,
+    });
+    expect(standalone).toEqual({ opts: { a: 5 } });
+
+    const nested = await parse({
+      schema: objArrSchema,
+      initial: { opts: { a: 1, nested: { flag: false } } },
+      argv: ['--opts.nested', '{"flag":true}'],
+      exitOnError: false,
+    });
+    expect(nested).toEqual({ opts: { a: 1, nested: { flag: true } } });
+
+    const nullable = await parse({
+      schema: objArrSchema,
+      argv: ['--nullableObj', 'null'],
+      exitOnError: false,
+    });
+    expect(nullable).toEqual({ nullableObj: null });
+  });
+
+  test('invalid JSON or non-object JSON on object flag produces a validation type error (even with initial)', async () => {
+    const badWithInitial = await parse({
+      schema: objArrSchema,
+      initial: { opts: { a: 1, b: 2 } },
+      argv: ['--opts', '{not-json'],
+      exitOnError: false,
+    });
+    expect(badWithInitial.errors?.length).toBeGreaterThan(0);
+    expect(badWithInitial.errors[0].instancePath).toBe('/opts');
+    expect(badWithInitial.errors[0].keyword).toBe('type');
+
+    const badNoInitial = await parse({
+      schema: objArrSchema,
+      argv: ['--opts', '{not-json'],
+      exitOnError: false,
+    });
+    expect(badNoInitial.errors?.length).toBeGreaterThan(0);
+    expect(badNoInitial.errors[0].keyword).toBe('type');
+
+    const arrAsObj = await parse({
+      schema: objArrSchema,
+      initial: { opts: { a: 1 } },
+      argv: ['--opts', '[1,2]'],
+      exitOnError: false,
+    });
+    expect(arrAsObj.errors?.length).toBeGreaterThan(0);
+    expect(arrAsObj.errors[0].keyword).toBe('type');
+  });
+
+  test('strips __proto__/constructor/prototype keys from JSON object flags', async () => {
+    const res = await parse({
+      schema: objArrSchema,
+      initial: { opts: { b: 2 } },
+      argv: ['--opts', '{"__proto__":{"polluted":true},"a":5}'],
+      exitOnError: false,
+    });
+    expect(res).toEqual({ opts: { a: 5, b: 2 } });
+    expect(({}).polluted).toBeUndefined();
+  });
+
+  test('single-value array flag wraps as 1-element array, keeps string digits, and parses JSON array strings', async () => {
+    expect(await parse({ schema: objArrSchema, argv: ['--tags', 'x'], exitOnError: false })).toEqual({ tags: ['x'] });
+    expect(await parse({ schema: objArrSchema, argv: ['--tags', '007'], exitOnError: false })).toEqual({ tags: ['007'] });
+    expect(await parse({ schema: objArrSchema, argv: ['--tags', 'x', '--tags', 'y'], exitOnError: false })).toEqual({ tags: ['x', 'y'] });
+    expect(await parse({ schema: objArrSchema, argv: ['--tags', '["x","y"]'], exitOnError: false })).toEqual({ tags: ['x', 'y'] });
+    expect(await parse({ schema: objArrSchema, argv: ['--nums', '42'], exitOnError: false })).toEqual({ nums: [42] });
+    expect(await parse({ schema: objArrSchema, argv: ['--objs', '{"k":1}'], exitOnError: false })).toEqual({ objs: [{ k: 1 }] });
+
+    const badArr = await parse({ schema: objArrSchema, argv: ['--tags', '[bad'], exitOnError: false });
+    expect(badArr.errors?.length).toBeGreaterThan(0);
+    expect(badArr.errors[0].keyword).toBe('type');
+  });
+});
