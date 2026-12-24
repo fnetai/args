@@ -3,9 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 // The built library, as it is published (fnode build first).
-import parse, { parserOptions } from '../.workspace/dist/default/esm/index.js';
+import parse, { parserOptions } from '../.workspace/bun/dist/default/esm/index.js';
 
-const BUILT_LIB = path.resolve(import.meta.dir, '../.workspace/dist/default/esm/index.js');
+const BUILT_LIB = path.resolve(import.meta.dir, '../.workspace/bun/dist/default/esm/index.js');
 
 const schema = {
   type: 'object',
