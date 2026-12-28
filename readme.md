@@ -1,21 +1,26 @@
 # @fnet/args
 
-## Introduction
+One JSON Schema gives your command-line program its flags, its `--help`, and its validation check — with no separate flag list, help text, or validator to keep in sync.
 
-@fnet/args is a command-line interface (CLI) utility designed to assist in parsing and validating command-line arguments. It leverages the capabilities of JSON Schema for validation, providing a robust method to ensure the correctness of user inputs. This tool is ideal for developers who need a straightforward way to manage command-line arguments and ensure they adhere to expected schemas.
+## Example
 
-## How It Works
+```js
+import parseArgs from '@fnet/args';
 
-@fnet/args operates by receiving an array of command-line arguments, a JSON Schema for validation, and optional configurations like initial arguments or a package callback. The utility parses these arguments using the minimist library and then validates them against the provided schema, ensuring they are correctly formatted and contain the required data types and structures.
+const args = await parseArgs({
+  schema: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', description: 'Person to greet' },
+      count: { type: 'integer', default: 1, minimum: 1 },
+      verbose: { type: 'boolean', description: 'Print extra details' },
+    },
+  },
+  packageCallback: async () => ({ name: 'greet', version: '1.0.0' }),
+});
+```
 
-## Key Features
-
-- **Argument Parsing:** Uses the `minimist` library to parse command-line arguments, handling various input formats including flags and key-value pairs.
-- **JSON Schema Validation:** Validates the parsed arguments against a JSON Schema, leveraging the AJV library for dynamic schema compilation and validation.
-- **Dot Notation Support:** Allows the use of dot notation for nested parameter specification, making it easier to define complex configuration structures.
-- **Schema Display in YAML:** Converts and displays the JSON Schema in a readable YAML format with highlighted keys and values for easy understanding of expected arguments.
-- **Extensibility:** Offers options to provide initial arguments and callbacks for package information, supporting flexible integration into various CLI tools.
-
-## Conclusion
-
-In essence, @fnet/args provides a reliable and efficient solution for parsing and validating command-line inputs, ensuring they meet expected schema requirements. It automates error checking in CLI applications, reducing potential bugs or unexpected behavior from user inputs.
+- `--name Ada --count 3 --verbose` returns `{ name: 'Ada', count: 3, verbose: true }`.
+- `--help` prints the formatted `Usage:`, `Input:`, and `Options:` menu; `--help=schema` prints the JSON Schema.
+- Invalid flags and values print one short line per fault to stderr (without echoing user values) and exit with status `1` (pass `exitOnError: false` to receive `{ errors }` instead).
