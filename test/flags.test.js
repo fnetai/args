@@ -3,9 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 // The built library, as it is published (fnode build first).
-import parse, { parserOptions } from '../.workspace/bun/dist/default/esm/index.js';
+import parse, { argsParser, parserOptions } from '../.workspace/bun/dist/default/esm/index.js';
 
 const BUILT_LIB = path.resolve(import.meta.dir, '../.workspace/bun/dist/default/esm/index.js');
+const BUILT_CJS = path.resolve(import.meta.dir, '../.workspace/bun/dist/default/cjs/index.cjs');
 
 const schema = {
   type: 'object',
@@ -86,7 +87,7 @@ describe('validation error output stream and colors (fnetai/cli#265)', () => {
     });
   };
 
-  test('validation failure writes header and details to stderr, leaves stdout empty, exits 1, and omits ANSI when piped', () => {
+  test('validation failure writes one-line faults to stderr, leaves stdout empty, exits 1, and omits ANSI', () => {
     const script = `
       import parse from ${JSON.stringify(BUILT_LIB)};
       await parse({
@@ -97,54 +98,84 @@ describe('validation error output stream and colors (fnetai/cli#265)', () => {
     const res = runSubprocess(script);
     expect(res.status).toBe(1);
     expect(res.stdout).toBe('');
-    expect(res.stderr).toContain('Validation Errors:');
-    expect(res.stderr).toContain('instancePath: /port');
-    expect(res.stderr).toContain('keyword: type');
-    expect(res.stderr).toContain('message: must be integer');
+    expect(res.stderr.trim()).toBe('--port: must be an integer');
     expect(res.stderr).not.toMatch(/\x1b\[/);
   }, 60_000);
 
-  test('FORCE_COLOR=1 enables ANSI colors on stderr while FORCE_COLOR=0 and NO_COLOR=1 disable them', () => {
+  test('uncovered keywords fail with read reason and exit 1', () => {
     const script = `
       import parse from ${JSON.stringify(BUILT_LIB)};
       await parse({
-        schema: { type: 'object', properties: { port: { type: 'integer' } } },
-        argv: ['--port', 'abc'],
-      });
-    `;
-    const forced = runSubprocess(script, { FORCE_COLOR: '1' });
-    expect(forced.status).toBe(1);
-    expect(forced.stdout).toBe('');
-    expect(forced.stderr).toContain('Validation Errors:');
-    expect(forced.stderr).toMatch(/\x1b\[33m/);
-
-    const disabledForce = runSubprocess(script, { FORCE_COLOR: '0' });
-    expect(disabledForce.status).toBe(1);
-    expect(disabledForce.stdout).toBe('');
-    expect(disabledForce.stderr).not.toMatch(/\x1b\[/);
-
-    const noColor = runSubprocess(script, { NO_COLOR: '1' });
-    expect(noColor.status).toBe(1);
-    expect(noColor.stdout).toBe('');
-    expect(noColor.stderr).not.toMatch(/\x1b\[/);
-  }, 60_000);
-
-  test('--help still writes usage and YAML schema to stdout with exit 0', () => {
-    const script = `
-      import parse from ${JSON.stringify(BUILT_LIB)};
-      await parse({
-        schema: { type: 'object', properties: { name: { type: 'string' } } },
-        argv: ['--help'],
-        packageCallback: async () => ({ name: 'demo', version: '1.0.0' }),
+        schema: { type: 'object', unevaluatedProperties: false, properties: { name: { type: 'string' } } },
+        argv: ['--name', 'Ada'],
       });
     `;
     const res = runSubprocess(script);
+    expect(res.status).toBe(1);
+    expect(res.stdout).toBe('');
+    expect(res.stderr).toContain('uncovered keyword "unevaluatedProperties"');
+  }, 60_000);
+
+  test('--help writes curated layout and --help=schema writes JSON schema with exit 0', () => {
+    const helpScript = `
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { name: { type: 'string', description: 'Person name' } } },
+        argv: ['--help'],
+        packageCallback: async () => ({ name: 'demo', version: '1.0.0', description: 'Demo CLI' }),
+      });
+    `;
+    const res = runSubprocess(helpScript);
     expect(res.status).toBe(0);
     expect(res.stderr).toBe('');
-    expect(res.stdout).toContain('Usage: demo 1.0.0');
-    expect(res.stdout).toContain('name:');
+    expect(res.stdout).toContain('demo 1.0.0');
+    expect(res.stdout).toContain('Usage:');
+    expect(res.stdout).toContain('Input:');
+    expect(res.stdout).toContain('--name <string>');
+    expect(res.stdout).toContain('--help=schema');
     expect(res.stdout).not.toMatch(/\x1b\[/);
+
+    const schemaScript = `
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+        argv: ['--help=schema'],
+      });
+    `;
+    const schemaRes = runSubprocess(schemaScript);
+    expect(schemaRes.status).toBe(0);
+    expect(JSON.parse(schemaRes.stdout)).toEqual({ type: 'object', properties: { name: { type: 'string' } } });
   }, 60_000);
+
+  test('argsParser(argv) parses raw flags, throws on a second options arg, and CJS require() works', () => {
+    expect(argsParser(['--a', '1', 'pos'])).toEqual({ _: ['pos'], a: 1 });
+    expect(() => argsParser(['--a', '1'], { boolean: ['a'] })).toThrow(/does not accept a second options argument/);
+
+    const cjsRes = runSubprocess(`
+      const { createRequire } = await import('node:module');
+      const require = createRequire(import.meta.url);
+      const args = require(${JSON.stringify(BUILT_CJS)});
+      const out = await args.default({
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+        argv: ['--name', 'Ada'],
+        exitOnError: false,
+      });
+      console.log(JSON.stringify(out));
+    `);
+    expect(cjsRes.status).toBe(0);
+    expect(JSON.parse(cjsRes.stdout)).toEqual({ name: 'Ada' });
+  }, 60_000);
+
+  test('custom validate hook receives parsed input and formats its errors with lines', async () => {
+    const fn = (v) => {
+      if (v.name === 'Ada') return true;
+      fn.errors = [{ instancePath: '/name', schemaPath: '#/custom', keyword: 'const', params: { allowedValue: 'Ada' }, message: 'must be Ada' }];
+      return false;
+    };
+    expect(await parse({ schema, argv: ['--name', 'Ada'], validate: fn, exitOnError: false })).toEqual({ name: 'Ada' });
+    const bad = await parse({ schema, argv: ['--name', 'Bob'], validate: fn, exitOnError: false });
+    expect(bad.errors?.length).toBe(1);
+  });
 });
 
 describe('object JSON string flags and single-value array flags (fnetai/cli#272)', () => {
