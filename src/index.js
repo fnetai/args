@@ -1,9 +1,13 @@
-import { inspectSchema } from '@fnet/schema/read';
-import { resolveLocalRef } from '@fnet/schema/refs';
-import { buildSchemaModel } from '@fnet/schema/model';
-import { check } from '@fnet/schema/check';
-import { extractFlags, readCliArgs, InputError } from '@fnet/schema/flags';
-import { formatFaultLines } from '@fnet/schema/lines';
+import {
+  inspectSchema,
+  resolveLocalRef,
+  buildSchemaModel,
+  check,
+  extractFlags,
+  readCliArgs,
+  InputError,
+  formatFaultLines,
+} from '@fnet/schema';
 import { formatHelp } from './help.js';
 
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);

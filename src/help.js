@@ -1,4 +1,4 @@
-import { extractFlags } from '@fnet/schema/flags';
+import { extractFlags } from '@fnet/schema';
 
 const HELP_MAX_LINES = 500;
 
