@@ -1,10 +1,12 @@
 // What a flag becomes, told by the schema. Run: bun test test
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 // The built library, as it is published (fnode build first).
 import parse, { argsParser, parserOptions } from '../.workspace/bun/dist/default/esm/index.js';
 
+const BUILT_PKG = path.resolve(import.meta.dir, '../.workspace/bun/package.json');
 const BUILT_LIB = path.resolve(import.meta.dir, '../.workspace/bun/dist/default/esm/index.js');
 const BUILT_CJS = path.resolve(import.meta.dir, '../.workspace/bun/dist/default/cjs/index.cjs');
 
@@ -102,18 +104,88 @@ describe('validation error output stream and colors (fnetai/cli#265)', () => {
     expect(res.stderr).not.toMatch(/\x1b\[/);
   }, 60_000);
 
-  test('uncovered keywords fail with read reason and exit 1', () => {
+  test('uncovered keywords fail with schema message naming keyword and path and exit 1', () => {
     const script = `
       import parse from ${JSON.stringify(BUILT_LIB)};
       await parse({
-        schema: { type: 'object', unevaluatedProperties: false, properties: { name: { type: 'string' } } },
-        argv: ['--name', 'Ada'],
+        schema: { type: 'object', properties: { a: { type: 'object', unevaluatedProperties: false } } },
+        argv: ['--a.x', '1'],
       });
     `;
     const res = runSubprocess(script);
     expect(res.status).toBe(1);
     expect(res.stdout).toBe('');
-    expect(res.stderr).toContain('uncovered keyword "unevaluatedProperties"');
+    expect(res.stderr.trim()).toBe('schema: keyword "unevaluatedProperties" is not supported (#/properties/a/unevaluatedProperties)');
+  }, 60_000);
+
+  test('--json, --cli-mode, --cli-error-format, and -h <value> stay ordinary flags; bare -h prints help', async () => {
+    expect(await parse({ schema, argv: ['--json'], exitOnError: false })).toEqual({ system: true, json: true });
+    expect(await parse({ schema, argv: ['--json', '{"n":1}'], exitOnError: false })).toEqual({ system: true, json: '{"n":1}' });
+    expect(await parse({ schema, argv: ['--cli-mode', 'call'], exitOnError: false })).toEqual({ system: true, 'cli-mode': 'call', cliMode: 'call' });
+    expect(await parse({ schema, argv: ['--cli-error-format', 'json'], exitOnError: false })).toEqual({ system: true, 'cli-error-format': 'json', cliErrorFormat: 'json' });
+    expect(await parse({ schema, argv: ['-h', 'localhost'], exitOnError: false })).toEqual({ system: true, h: 'localhost' });
+
+    const helpRes = runSubprocess(`
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+        argv: ['-h'],
+        packageCallback: async () => ({ name: 'demo', version: '1.0.0' }),
+      });
+    `);
+    expect(helpRes.status).toBe(0);
+    expect(helpRes.stdout).toContain('demo 1.0.0');
+    expect(helpRes.stdout).not.toContain('--json');
+
+    const readerRes = runSubprocess(`
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { name: { type: 'string' }, verbose: { type: 'boolean' } } },
+        argv: ['--name'],
+      });
+    `);
+    expect(readerRes.status).toBe(1);
+    expect(readerRes.stderr.trim()).toBe('--name: needs a value');
+
+    const boolRes = runSubprocess(`
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { verbose: { type: 'boolean' } } },
+        argv: ['--verbose', 'yes'],
+      });
+    `);
+    expect(boolRes.status).toBe(1);
+    expect(boolRes.stderr.trim()).toBe('--verbose: must be true or false');
+
+    const negRes = runSubprocess(`
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { verbose: { type: 'boolean' } } },
+        argv: ['--no-verbose=false'],
+      });
+    `);
+    expect(negRes.status).toBe(1);
+    expect(negRes.stderr.trim()).toBe('--no-verbose: takes no value');
+
+    const protoRes = runSubprocess(`
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+        argv: ['--__proto__.polluted', '1'],
+      });
+    `);
+    expect(protoRes.status).toBe(1);
+    expect(protoRes.stderr.trim()).toBe('--__proto__.polluted: is not allowed as a name');
+
+    const repRes = runSubprocess(`
+      import parse from ${JSON.stringify(BUILT_LIB)};
+      await parse({
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+        argv: ['--name', 'a', '--name', 'b'],
+      });
+    `);
+    expect(repRes.status).toBe(1);
+    expect(repRes.stderr.trim()).toBe('--name: takes one value, but was given more than once');
   }, 60_000);
 
   test('--help writes curated layout and --help=schema writes JSON schema with exit 0', () => {
@@ -147,7 +219,11 @@ describe('validation error output stream and colors (fnetai/cli#265)', () => {
     expect(JSON.parse(schemaRes.stdout)).toEqual({ type: 'object', properties: { name: { type: 'string' } } });
   }, 60_000);
 
-  test('argsParser(argv) parses raw flags, throws on a second options arg, and CJS require() works', () => {
+  test('argsParser(argv) parses raw flags, throws on a second options arg, and package exports both ESM & CJS', () => {
+    const pkg = JSON.parse(fs.readFileSync(BUILT_PKG, 'utf8'));
+    expect(pkg.exports?.['.']?.import).toBe('./dist/default/esm/index.js');
+    expect(pkg.exports?.['.']?.require).toBe('./dist/default/cjs/index.cjs');
+
     expect(argsParser(['--a', '1', 'pos'])).toEqual({ _: ['pos'], a: 1 });
     expect(() => argsParser(['--a', '1'], { boolean: ['a'] })).toThrow(/does not accept a second options argument/);
 

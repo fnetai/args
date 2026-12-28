@@ -4,124 +4,83 @@ tags:
   - flownet
   - cli
   - flags
-  - program
   - reference
 
 summary: |
-  How the command line program of a Flownet project reads its flags (`@fnet/args`): what a flag
-  becomes by the type the project's input schema gives it, booleans (--flag, --no-flag,
-  --flag false), text that is made of digits, numbers, lists, nested properties with dots, a
-  flag left out and the schema's default, --help, --version, a config file, the errors, and
-  what changed in 0.1.35.
+  How `@fnet/args` 0.2.0 reads flags from a JSON Schema 2020-12 schema, prints `--help` and
+  `--help=schema`, checks values with `@fnet/schema`, reports one-line faults without echoing
+  values, refuses uncovered schema keywords, and handles `argsParser` and `parserOptions`.
 
 queries:
-  # Questions
-  - "How do I pass a boolean flag to a Flownet program?"
-  - "How do I set a boolean flag to false?"
-  - "Why is --flag false refused with must be boolean?"
-  - "Why is a value made of digits refused with must be string?"
-  - "How do I pass a port or an id made of digits as text?"
-  - "How do I pass a list on the command line?"
-  - "How do I pass a nested property on the command line?"
-  - "What does --help of a Flownet program show?"
-  - "What does --version of a Flownet program print?"
-  - "Which node reads the flags of a Flownet program?"
-
-  # Noun/keyword phrases
+  - "How does @fnet/args read a flag?"
+  - "How do I pass a boolean flag to @fnet/args?"
+  - "How do I pass a list or object flag?"
+  - "What does --help and --help=schema print in @fnet/args?"
+  - "How does @fnet/args report validation errors?"
+  - "What changed in @fnet/args 0.2.0?"
   - "@fnet/args"
-  - "--no-flag boolean negation"
-  - "--flag=false"
-  - "input schema flags"
-  - "yargs-parser"
-
-  # Imperative/task forms
-  - "Pass false to a boolean flag"
-  - "Keep digits as text"
-
-  # Symptoms
-  - "must be boolean"
-  - "must be string"
-  - "Validation Errors:"
 ---
 
-# How a Flownet program reads its flags
+# `@fnet/args` reference (0.2.0)
 
-The command line program of a Flownet project (`fnode cli`, `fnet cli`, a built or compiled
-program) reads its flags with `@fnet/args`, against the project's input schema (`input:` in the
-project file). The schema says what each flag is; the values are then checked against it.
+One JSON Schema 2020-12 schema defines the flags, the `--help` output, and the runtime check.
+Everything runs on `@fnet/schema` with zero extra runtime dependencies and no dynamic code
+evaluation.
 
 ## What a flag becomes
 
-The type the schema gives a property decides how its flag is read (since 0.1.35):
-
-| The property is | Written | Becomes |
+| Schema type | Written | Result / behavior |
 | --- | --- | --- |
-| `type: boolean` | `--system`, `--system true`, `--system=true` | `true` |
-| | `--no-system`, `--system false`, `--system=false` | `false` |
-| `type: string` | `--port 8080`, `--code 007` | `"8080"`, `"007"`: text, as written |
-| | `--name` with no value | `""` |
-| `type: integer` / `number` | `--port 8080` | `8080` |
-| `type: object` | `--opts '{"a":5}'` | `{ a: 5 }` (parsed as JSON and deep-merged over initial/`--json` values; invalid JSON fails validation instead of merging character by character) |
-| `type: array` | `--tags x`, `--tags '["a","b"]'`, `--tags a --tags b` | `["x"]`, `["a", "b"]` (single value is wrapped into a 1-element array; `items: { type: string }` keeps digits as text) |
-| another type, or several (`[string, number]`) | | as `yargs-parser` reads it: digits become a number |
-| any, written twice | `--tag a --tag b` | `["a", "b"]` |
-| nested (`properties` inside a property) | `--server.port 8080` | `{ server: { port: … } }`, by the nested type |
+| `boolean` | `--flag`, `--flag true`, `--flag=true` | `true` |
+| | `--no-flag`, `--flag false`, `--flag=false` | `false` |
+| | `--flag yes`, `--no-flag=false` | exit `1`: `--flag: must be true or false` / `--no-flag: takes no value` |
+| `string` | `--port 8080`, `--code 007` | `"8080"`, `"007"` (kept as text) |
+| | `--name` (no value) | exit `1`: `--name: needs a value` (`--name=` and `--name ""` stay `""`) |
+| `integer` / `number` | `--port 8080` | `8080` |
+| `object` | `--opts '{"a":5}'` | `{ a: 5 }` deep-merged over `initial` |
+| `array` | `--tags x`, `--tags '["a","b"]'`, `--tags a --tags b` | `["x"]`, `["a", "b"]` |
+| nested (`properties`) | `--server.port 8080` | `{ server: { port: 8080 } }` |
+| repeated scalar | `--name a --name b` | exit `1`: `--name: takes one value, but was given more than once` |
+| unsafe name | `--__proto__.x 1`, `--=1` | exit `1`: `--__proto__.x: is not allowed as a name` / `"": is not allowed as a name` |
 
-A type with `null` beside it (`[boolean, null]`) is read as that type.
+`--json`, `--cli-mode`, `--cli-error-format`, and similar names are ordinary flags in
+`@fnet/args` — they are not reserved.
 
-**A flag left out is left out.** The schema's `default` applies: with `system: { type: boolean,
-default: true }`, no flag gives `true`, and only `--no-system` (or `--system false`) gives
-`false`.
+## `--help`, `-h`, `--help=schema`, and `--version`
 
-## `--help`, `--version`
+- `--help` and bare `-h` print `<name> <version>`, optional description, `Usage:`, curated
+  `Input:` flags (with types, `(required)`, descriptions, defaults, and enums, capped at 500 lines),
+  and `Options:`, then exit `0`.
+- `-h localhost` stays an ordinary short flag (`{ h: "localhost" }`).
+- `--help=schema` prints the JSON Schema as pretty JSON and exits `0`.
+- `-V` / `--version` prints the package version from `packageCallback` and exits `0`.
 
-- `--help` prints the program's name and version and the input schema, then exits.
-- `--version` prints the version and exits. The program reads it from the `package.json` it finds
-  from its own file upward: run from its project (`fnode cli --version`) that is the version of
-  the build. A program compiled into one executable finds none and prints `Unknown` today
-  (fnetai/cli#191).
+## Errors and uncovered schema keywords
 
-## A config file and errors
+- Faults print one short line per fault to stderr (without ANSI codes and without echoing user
+  values) and exit `1`:
+  - `--port: must be an integer`
+  - `--name: is required`
+  - `--nmae: is not known here`
+  - `--nums: item 1 must be an integer`
+- With `exitOnError: false`, the same lines print to stderr and `{ errors }` is returned.
+- Uncovered schema keywords (such as `unevaluatedProperties`) fail with exit `1` and name the
+  keyword and location: `schema: keyword "unevaluatedProperties" is not supported (#/properties/a)`.
 
-- `--fargs <name>` (when the project says `features.cli.fargs`) reads `<name>.fnet` with
-  `@fnet/config` and takes its content as the starting arguments; the flags are merged over
-  them.
-- Values that do not fit the schema print `Validation Errors:` and each error to **stderr** (leaving stdout empty, with ANSI colours only when stderr is a TTY without `NO_COLOR`, or when `FORCE_COLOR` enables them — since 0.1.36, fnetai/cli#265), and the program exits with 1.
+## Exports
 
-## What changed in 0.1.35
+- `default({ schema, argv, validate, initial, exitOnError, packageCallback })`
+- `parserOptions(schema)` — returns `{ boolean, string, configuration: { 'boolean-negation': true } }`.
+- `argsParser(argv)` — parses raw flags without a schema. Passing a second options argument
+  throws an error in 0.2.0.
 
-Up to 0.1.34 the parser was not told the schema:
+## What changed in 0.2.0
 
-| Written | Up to 0.1.34 | 0.1.35 |
-| --- | --- | --- |
-| `--system false` / `--system=false` (boolean) | the text `"false"`: refused, `must be boolean` | `false` |
-| `--port 8080` (string) | the number `8080`: refused, `must be string` | `"8080"` |
-| `--name` with no value (string) | `true`: refused | `""` |
-| `--no-system`, `--system` | `false`, `true` | the same |
-
-So a schema no longer needs to leave `type: string` off a value that can be all digits, and a
-boolean can be written as `--flag false`. Every other flag reads as before. A project takes
-0.1.35 at its next build (the templates ask for `^0.1`).
-
-## What changed in 0.1.36
-
-Validation errors (`Validation Errors:` and the formatted error list) are written to **stderr**
-instead of splitting the header on stderr and the list on stdout (fnetai/cli#265). ANSI colours
-are emitted only when the target stream is a TTY and `NO_COLOR` is unset (`FORCE_COLOR` overrides).
-`--help` continues to write to stdout.
-
-## What changed in 0.1.37
-
-- `type: object` flags given as a JSON object string (`--opts '{"a":5}'`) are parsed as JSON and
-  deep-merged over `initial` / `--json` instead of being merged character by character; invalid
-  JSON fails validation with `must be object` (fnetai/cli#272).
-- `type: array` flags given a single value (`--tags x`) are wrapped as a 1-element array (`["x"]`),
-  JSON array strings (`--tags '["a","b"]'`) are parsed, and `items: { type: string }` preserves
-  digit strings like `"007"`.
-
-## What it was tried with
-
-`test/flags.test.js` against the built library: each way of writing a boolean, a boolean left
-out and its default, a nested boolean, digits for a string property (top level and nested), a
-number property, a property of several types, the options the schema gives, and a value the
-schema still refuses.
+- Built on `@fnet/schema` (zero extra runtime dependencies).
+- Curated `--help` layout plus `--help=schema` JSON output.
+- One-line, terminal-safe error messages for both flag reading and schema checks.
+- Strict booleans, required missing-value errors, refused unsafe names, and refused uncovered
+  schema keywords.
+- `-h <value>` stays an ordinary flag while bare `-h` prints help.
+- `argsParser(argv)` refuses a second options argument.
+- Built on the Bun runtime with `features.cjs: true` so both ESM and CJS exports stay available.

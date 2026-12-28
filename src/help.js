@@ -99,7 +99,7 @@ export function formatHelp(schema, pkg = {}, table) {
   if (description) out.push(description);
   out.push('');
   out.push('Usage:');
-  out.push(`  ${name} [--<key> <value> ...] [--json '<object>']`);
+  out.push(`  ${name} [--<key> <value> ...]`);
   out.push('');
 
   const inputLines = flagHelpLinesFromTable(table ?? extractFlags(schema));
@@ -110,7 +110,6 @@ export function formatHelp(schema, pkg = {}, table) {
   }
 
   out.push('Options:');
-  out.push('  --json <json>               Pass raw JSON object as input');
   out.push('  -V, --version               Print version');
   out.push('  -h, --help                  Print help (--help=schema prints the schema as JSON)');
   return out.join('\n');

@@ -27,6 +27,22 @@ function fail(lines, exitOnError, errors) {
   return { errors };
 }
 
+function formatInspectionLines(faults) {
+  const unique = [];
+  const seen = new Set();
+  for (const f of faults) {
+    const ptr = `#${f.path || ''}`;
+    const line = f.invalid
+      ? `schema: ${f.message} (${ptr})`
+      : `schema: keyword "${f.keyword}" is not supported (${ptr})`;
+    if (!seen.has(line)) {
+      seen.add(line);
+      unique.push(line);
+    }
+  }
+  return unique;
+}
+
 /**
  * Parse and validate command-line arguments from a single JSON Schema 2020-12 schema.
  */
@@ -45,21 +61,20 @@ export default async ({
   }
 
   const graph = extractFlags(schema);
-  const enableJsonFlag = !schemaDeclaresRootProp(graph, 'json');
 
   let res;
   try {
     res = readCliArgs(argv, {
       graph,
       initial,
-      enableJsonFlag,
+      enableJsonFlag: false,
       strictInput: true,
       validateInput: true,
     });
   } catch (err) {
     if (err instanceof InputError) {
       return fail(
-        [`Error: ${err.message}`],
+        [err.message],
         exitOnError,
         [{ instancePath: '', schemaPath: '', keyword: 'input', params: {}, message: err.message }]
       );
@@ -106,8 +121,7 @@ export default async ({
 
   const inspection = inspectSchema(schema);
   if (!inspection.ok) {
-    const lines = inspection.reasons.map((r) => `Error: ${r}`);
-    return fail(lines, exitOnError, inspection.faults);
+    return fail(formatInspectionLines(inspection.faults), exitOnError, inspection.faults);
   }
 
   const faults = check(buildSchemaModel(schema), targetArgs);
@@ -160,6 +174,6 @@ export function argsParser(argv = process.argv.slice(2), opts) {
       'argsParser(argv) does not accept a second options argument in @fnet/args 0.2.0; pass a JSON Schema to the default export instead.'
     );
   }
-  const res = readCliArgs(argv, { strictInput: false, validateInput: false });
-  return { _: res.positionals, ...res.flags, ...res.own };
+  const res = readCliArgs(argv, { strictInput: false, validateInput: false, enableJsonFlag: false });
+  return { _: res.positionals, ...res.flags };
 }

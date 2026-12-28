@@ -7,26 +7,24 @@ tags:
   - flags
 
 summary: |
-  The index for `@fnet/args` (repo `fnetai/args`): the node every Flownet command line program
-  reads its flags with, against the project's input schema. It names the reference.
+  The index for `@fnet/args` (repo `fnetai/args`): turns one JSON Schema 2020-12 schema into
+  command-line flags, `--help` / `--help=schema`, and runtime validation on `@fnet/schema`.
 
 queries:
   - "What is the fnetai/args repo?"
   - "Where is the documentation of @fnet/args?"
-  - "Which node reads the flags of a Flownet program?"
+  - "How does @fnet/args 0.2.0 work?"
   - "@fnet/args"
 ---
 
 # `@fnet/args`
 
-The node a Flownet program reads its command line with: `yargs-parser`, told by the project's
-input schema (`input:`) which flags are booleans and which are text; then the values are checked
-against that schema; `--help` prints it; `--version` prints the program's version. The CLI's
-templates call it for every node and flow project (`@fnet/args` `^0.1`), so a new version reaches
-a project at its next build.
+`@fnet/args` turns one JSON Schema 2020-12 schema into command-line flags, curated `--help`
+output (`--help=schema` prints the JSON schema), and runtime validation using `@fnet/schema`.
+It builds both ES module and CommonJS outputs on the Bun runtime (`features.cjs: true`).
 
-The documents describe `@fnet/args` 0.1.35, built with the Flownet CLI 1.44.0.
+The documents describe `@fnet/args` 0.2.0.
 
 | Document | Holds |
 | --- | --- |
-| `expert/reference/args.md` | how a flag is read: booleans, text and digits, numbers, lists, nested properties with dots, `--help`, `--version`, a config file (`--fargs`), errors; what changed in 0.1.35 |
+| `expert/reference/args.md` | how flags, booleans, text/digits, numbers, lists, objects, `-h`/`--help`/`--help=schema`, `--version`, `argsParser`, `parserOptions`, uncovered keywords, and single-line errors work in 0.2.0 |

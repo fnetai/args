@@ -10,7 +10,8 @@ features:
   iife: false
   app: false
   cli: false
-  # The node runtime (rollup) on purpose: it builds an ES module and a CommonJS library, and
-  # the programs of node-runtime projects take this package with require().
-  # s::runtime.type: "bun"
+  # Bun builds both dist/default/esm/index.js and (via cjs: true) dist/default/cjs/index.cjs
+  # so CommonJS callers keep working alongside ES module callers.
+  s::runtime.type: "bun"
+  cjs: true
   t::py::s::runtime.type: "python"

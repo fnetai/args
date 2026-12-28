@@ -2,129 +2,74 @@
 
 ## Overview
 
-The `@fnet/args` library is a command-line utility designed to simplify the process of parsing and validating command-line arguments against a JSON Schema. Its core functionality includes:
-
-- Parsing command-line arguments using dot notation.
-- Validating arguments according to a provided JSON Schema.
-- Providing helpful error messages for invalid arguments.
-- Displaying usage information in YAML format upon request.
-
-This tool is particularly useful for Node.js developers who need to handle complex command-line inputs in a structured and validated manner.
+`@fnet/args` turns one JSON Schema 2020-12 schema into command-line flags, curated `--help`
+output (`--help=schema` prints the JSON Schema), and runtime validation powered by
+`@fnet/schema`.
 
 ## Installation
 
-To add `@fnet/args` to your project, you can use either npm or yarn:
-
 ```bash
-npm install @fnet/args
-```
-
-or
-
-```bash
-yarn add @fnet/args
+bun add @fnet/args
 ```
 
 ## Usage
-
-Here's a basic setup to get you started with using `@fnet/args` in your Node.js project:
 
 ```javascript
 import parseArgs from '@fnet/args';
 
 const schema = {
-  type: "object",
+  type: 'object',
+  required: ['name', 'age'],
   properties: {
-    name: { type: "string" },
-    age: { type: "number" }
+    name: { type: 'string', description: 'Person name' },
+    age: { type: 'integer', minimum: 0, maximum: 150 },
   },
-  required: ["name", "age"]
 };
 
-async function main() {
-  const args = await parseArgs({ schema });
-
-  if (args.errors) {
-    console.error("Argument validation failed:", args.errors);
-  } else {
-    console.log("Parsed arguments:", args);
-  }
-}
-
-main();
+const args = await parseArgs({
+  schema,
+  packageCallback: async () => ({ name: 'greet', version: '1.0.0' }),
+});
 ```
+
+Pass `exitOnError: false` to receive `{ errors }` instead of exiting with status `1`.
 
 ## Examples
 
-Here are a few practical examples demonstrating the core functionality of `@fnet/args`.
-
-### Example 1: Basic Argument Parsing
-
-This example shows how to parse a simple set of command-line arguments typical in Node.js applications.
+### Nested options and defaults
 
 ```javascript
-const schema = {
-  type: "object",
-  properties: {
-    input: { type: "string" },
-    output: { type: "string" }
+const args = await parseArgs({
+  schema: {
+    type: 'object',
+    properties: {
+      server: {
+        type: 'object',
+        properties: {
+          host: { type: 'string', default: '127.0.0.1' },
+          port: { type: 'integer', default: 3000 },
+        },
+      },
+    },
   },
-  required: ["input", "output"]
-};
-
-parseArgs({ schema })
-  .then(args => {
-    console.log("Input File:", args.input);
-    console.log("Output File:", args.output);
-  });
+  initial: { server: { port: 8080 } },
+  argv: ['--server.host', '0.0.0.0'],
+});
 ```
 
-### Example 2: Displaying Help Information
+### Help and schema output
 
-Enable users to access help information when the `--help` flag is used.
+- `--help` or bare `-h` prints the formatted `Usage:`, `Input:`, and `Options:` menu (`-h localhost` remains an ordinary `-h` flag).
+- `--help=schema` prints the JSON Schema.
+- `-V` or `--version` prints the version from `packageCallback`.
+
+### Raw flag parsing without a schema
 
 ```javascript
-const schema = {
-  type: "object",
-  properties: {
-    help: { type: "boolean" },
-  },
-  required: []
-};
+import { argsParser } from '@fnet/args';
 
-parseArgs({ schema })
-  .then(args => {
-    if (args.help) {
-      console.log("Usage: node your-script.js --input <file> --output <file>");
-    }
-  });
+const raw = argsParser(['--host', 'localhost', '--port', '3000']);
 ```
 
-### Example 3: Initial Argument Values and Merging
-
-This shows how to merge command-line arguments with initial values.
-
-```javascript
-const initialArgs = {
-  input: "default_input.txt"
-};
-
-const schema = {
-  type: "object",
-  properties: {
-    input: { type: "string" },
-    output: { type: "string" }
-  },
-  required: ["output"]
-};
-
-parseArgs({ schema, initial: initialArgs })
-  .then(args => {
-    console.log("Merged Input File:", args.input); // Uses provided or default input
-    console.log("Output File:", args.output);
-  });
-```
-
-## Acknowledgement
-
-We acknowledge the usage of libraries like `minimist` for argument parsing and `ajv` for JSON Schema validation, which help in enhancing the capabilities of `@fnet/args`.
+`argsParser(argv)` does not accept a second options argument in `0.2.0`; pass a JSON Schema to
+the default export instead.
